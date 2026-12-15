@@ -9,8 +9,6 @@ BULLPRINT is a social trading product built on the [Centaur API](https://docs.ce
 
 Following on the web and in Telegram is the same state.
 
-> 📸 Screenshot / GIF placeholder: `docs/media/bullprint-demo.gif`
-
 ## Architecture
 
 ```mermaid
