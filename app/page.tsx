@@ -35,7 +35,8 @@ export default async function FeedPage({ searchParams }: { searchParams: { mine?
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     const { data: day } = await sb.from("feed_groups").select("payload").gte("written_at", since).limit(800);
     pulseGroups = (day ?? []).map((r) => r.payload as FeedGroup);
-  } catch {
+  } catch (err) {
+    console.error("feed load failed:", err instanceof Error ? err.message : err);
     error = "The live feed is unavailable right now. Please refresh in a minute.";
   }
 

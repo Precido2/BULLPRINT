@@ -1,0 +1,76 @@
+// Setup diagnostics. Open /api/health after deploying to see exactly what is missing.
+// Returns only booleans and short error text, never secret values.
+import { NextResponse } from "next/server";
+import { db } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+
+const ENV = [
+  "SUPABASE_URL",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "CENTAUR_API_KEY",
+  "TELEGRAM_BOT_TOKEN",
+  "TELEGRAM_WEBHOOK_SECRET",
+  "CRON_SECRET",
+  "NEXT_PUBLIC_SITE_URL",
+  "TELEGRAM_BOT_USERNAME",
+] as const;
+
+async function tableCheck(table: string) {
+  try {
+    const { count, error } = await db().from(table).select("*", { count: "exact", head: true });
+    if (error) return { ok: false, error: error.message.slice(0, 160) };
+    return { ok: true, rows: count ?? 0 };
+  } catch (e) {
+    return { ok: false, error: (e instanceof Error ? e.message : "failed").slice(0, 160) };
+  }
+}
+
+export async function GET() {
+  const env = Object.fromEntries(ENV.map((k) => [k, Boolean(process.env[k])]));
+  const tables: Record<string, unknown> = {};
+  for (const t of ["feed_groups", "traders", "follows", "telegram_links", "sent_alerts", "poll_state"]) {
+    tables[t] = await tableCheck(t);
+  }
+
+  let pollState: unknown = null;
+  try {
+    const { data } = await db().from("poll_state").select("last_run_at, last_success_at, last_error").eq("id", 1).maybeSingle();
+    pollState = data ?? "no poll_state row (insert id=1, see migration 0001)";
+  } catch {
+    pollState = "unreadable";
+  }
+
+  let centaur: unknown = "CENTAUR_API_KEY missing";
+  if (process.env.CENTAUR_API_KEY) {
+    try {
+      const res = await fetch("https://api.centaur.io/v2/feed?kinds=trade&limit=1", {
+        headers: { "x-api-key": process.env.CENTAUR_API_KEY },
+        cache: "no-store",
+      });
+      centaur = { ok: res.ok, status: res.status };
+    } catch {
+      centaur = { ok: false, error: "network" };
+    }
+  }
+
+  let telegram: unknown = "TELEGRAM_BOT_TOKEN missing";
+  if (process.env.TELEGRAM_BOT_TOKEN) {
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getWebhookInfo`, { cache: "no-store" });
+      const j = (await res.json()) as { ok: boolean; description?: string; result?: Record<string, unknown> };
+      telegram = j.ok
+        ? {
+            tokenValid: true,
+            webhookUrl: j.result?.url || "NOT SET (run setWebhook)",
+            pendingUpdates: j.result?.pending_update_count,
+            lastError: j.result?.last_error_message ?? null,
+          }
+        : { tokenValid: false, error: j.description };
+    } catch {
+      telegram = { error: "network" };
+    }
+  }
+
+  return NextResponse.json({ env, tables, pollState, centaur, telegram, host: process.env.VERCEL_ENV ?? "unknown" });
+}
