@@ -26,6 +26,33 @@ async function tableCheck(table: string) {
   }
 }
 
+async function supabaseProbe() {
+  const url = process.env.SUPABASE_URL ?? "";
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  let keyRole: string | null = null;
+  try {
+    keyRole = JSON.parse(Buffer.from(key.split(".")[1] ?? "", "base64url").toString()).role ?? null;
+  } catch {
+    keyRole = key.startsWith("sb_secret_") ? "sb_secret (service)" : key.startsWith("sb_publishable_") ? "sb_publishable (ANON - wrong key)" : "unrecognised format";
+  }
+  let host = "invalid URL";
+  try {
+    host = new URL(url).host;
+  } catch {}
+  const out: Record<string, unknown> = { host, urlLooksRight: /^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(url), keyRole };
+  try {
+    const res = await fetch(`${url.replace(/\/$/, "")}/rest/v1/poll_state?select=id&limit=1`, {
+      headers: { apikey: key, authorization: `Bearer ${key}` },
+      cache: "no-store",
+    });
+    out.status = res.status;
+    out.body = (await res.text()).slice(0, 200);
+  } catch (e) {
+    out.fetchError = e instanceof Error ? e.message.slice(0, 160) : "failed";
+  }
+  return out;
+}
+
 export async function GET() {
   const env = Object.fromEntries(ENV.map((k) => [k, Boolean(process.env[k])]));
   const tables: Record<string, unknown> = {};
@@ -72,5 +99,6 @@ export async function GET() {
     }
   }
 
-  return NextResponse.json({ env, tables, pollState, centaur, telegram, host: process.env.VERCEL_ENV ?? "unknown" });
+  const supabase = await supabaseProbe();
+  return NextResponse.json({ env, supabase, tables, pollState, centaur, telegram, host: process.env.VERCEL_ENV ?? "unknown" });
 }
