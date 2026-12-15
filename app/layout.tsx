@@ -15,7 +15,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <header className="topbar">
           <Link href="/" className="brand">
-            <span className="brand-mark" aria-hidden>🐂</span>
+            <img className="brand-mark" src="/icon.svg" alt="" width={30} height={30} />
             <span>BULL<span className="accent">PRINT</span></span>
           </Link>
           <nav className="nav">
