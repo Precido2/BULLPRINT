@@ -2,6 +2,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import { createPortal } from "react-dom";
+import CallStory from "./CallStory";
+import TradeSetup from "./TradeSetup";
+import CallExplain from "./CallExplain";
 import Avatar from "./Avatar";
 import Icon from "./icons";
 import { AssetLogo } from "./ui";
@@ -99,6 +103,9 @@ export default function CallCard({ g, following, fresh, compact, onToggleFollow,
   const toggle = onToggleFollow ?? (() => own.toggle(g.trader.id));
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState(false);
+  const [story, setStory] = useState(false);
+  const [trade, setTrade] = useState(false);
+  const tradable = g.events.some((e) => g.market[e.id] && (e.type === "open" || e.type === "increase"));
 
   const full = toPostText(g.source.text);
   const limit = compact ? 180 : 320;
@@ -136,6 +143,8 @@ export default function CallCard({ g, following, fresh, compact, onToggleFollow,
         <div className="xcard">
           {g.events.map((e) => <EventRow key={e.id} e={e} market={g.market[e.id]} />)}
         </div>
+        <CallExplain g={g} />
+        {tradable && <button className="btn setup" onClick={() => { setTrade(true); track("call_view", g.id); }} aria-haspopup="dialog">Set up this trade →</button>}
         {info && (
           <div className="xinfo">
             {g.events.length} trade event{g.events.length > 1 ? "s" : ""} read by Centaur from this {platform} post. "Market" figures are Hyperliquid mark prices, shown for comparison only. They are not the trader's verified profit or loss.
@@ -144,10 +153,14 @@ export default function CallCard({ g, following, fresh, compact, onToggleFollow,
         <div className="xactions">
           {g.source.url ? <a className="xact" href={g.source.url} target="_blank" rel="noopener noreferrer" onClick={() => track("call_view", g.id)}><i><Icon name="external" /></i><span>Original</span></a> : <span />}
           <button className={`xact follow${isFollowing ? " on" : ""}`} onClick={toggle} disabled={busy} aria-pressed={isFollowing}><i><Icon name={isFollowing ? "followed" : "follow"} /></i><span>{isFollowing ? "Following" : "Follow"}</span></button>
+          <button className="xact bull" onClick={() => { setStory(true); track("call_view", g.id); }} aria-haspopup="dialog"><i><Icon name="play" /></i><span>Bull explains</span></button>
           <button className={`xact${info ? " on" : ""}`} onClick={() => { setInfo((v) => !v); track("call_view", g.id); }} aria-expanded={info}><i><Icon name="info" /></i><span>Details</span></button>
           <button className="xact" onClick={share}><i><Icon name="share" /></i><span>Share</span></button>
         </div>
       </div>
+      {story && typeof document !== "undefined" && createPortal(
+        <CallStory g={g} onClose={() => setStory(false)} />, document.body)}
+      {trade && createPortal(<TradeSetup g={g} onClose={() => setTrade(false)} />, document.body)}
     </motion.article>
   );
 }
