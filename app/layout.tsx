@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: "BULLPRINT · social trading intelligence",
   description: "Follow Centaur traders, see live market context from Hyperliquid, and get Telegram alerts the moment a trader opens a position.",
 };
-export const viewport: Viewport = { themeColor: "#08090b", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#102650", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -16,7 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <GameProvider>
           <LivePricesProvider>
-            <AppShell>{children}</AppShell>
+            <AppShell bot={process.env.TELEGRAM_BOT_USERNAME}>{children}</AppShell>
           </LivePricesProvider>
         </GameProvider>
       </body>

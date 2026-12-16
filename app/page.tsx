@@ -26,9 +26,12 @@ export default async function Dashboard() {
       <Reveal className="hero">
         <div className="row-between" style={{ alignItems: "flex-start", gap: 22 }}>
           <div style={{ flex: "1 1 320px" }}>
-            <div className="pill lime" style={{ marginBottom: 10 }}>BULLPRINT 2.0</div>
-            <h1>Welcome back. Here&apos;s what traders are doing.</h1>
+            <h1>See what traders are calling, as it happens.</h1>
             <p className="sub" style={{ marginBottom: 0 }}>Public trader calls from Centaur, set against live Hyperliquid market data. Explore, follow, and learn how to read the signal.</p>
+            <div className="hero-actions">
+              <Link href="/feed" className="btn btn-solid">Open live feed</Link>
+              <Link href="/traders" className="btn">Browse traders</Link>
+            </div>
           </div>
           <div style={{ flex: "1 1 280px", maxWidth: 380 }} className="card flat"><h2>Your progress</h2><XpPanel /></div>
         </div>
@@ -116,6 +119,15 @@ export default async function Dashboard() {
           </div>
         </>
       )}
+
+      <section aria-labelledby="alerts-how" style={{ marginTop: 14 }}>
+        <h2 id="alerts-how">How to get trade alerts</h2>
+        <ol className="steps">
+          <li className="card"><span className="lvl">1</span><h3>Follow a trader</h3><p>Pick from the <Link href="/traders" className="srclink">trader list</Link> or the leaderboard.</p></li>
+          <li className="card"><span className="lvl">2</span><h3>Link Telegram</h3><p>Send /link to the bot, then enter the code on the <Link href="/following" className="srclink">Following</Link> page.</p></li>
+          <li className="card"><span className="lvl">3</span><h3>Get the alert</h3><p>A message arrives when a trader you follow opens a position.</p></li>
+        </ol>
+      </section>
     </div>
   );
 }

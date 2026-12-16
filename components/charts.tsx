@@ -108,16 +108,16 @@ export function PriceChart({ coin, markers = [], onInteract }: { coin: string; m
         {data && cs.length > 0 && (
           <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label={`${coin} price chart, ${range}`}>
             <defs><linearGradient id={`g-${coin}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#c6ff3d" stopOpacity=".22" /><stop offset="100%" stopColor="#c6ff3d" stopOpacity="0" /></linearGradient></defs>
-            {ticks.map((t, i) => (<g key={i}><line x1={PL} x2={W - PR} y1={y(t)} y2={y(t)} stroke="#1f252c" strokeDasharray="3 5" /><text x={W - PR + 6} y={y(t) + 3}>{priceFmt(t)}</text></g>))}
+            {ticks.map((t, i) => (<g key={i}><line x1={PL} x2={W - PR} y1={y(t)} y2={y(t)} stroke="rgba(255,255,255,.12)" strokeDasharray="3 5" /><text x={W - PR + 6} y={y(t) + 3}>{priceFmt(t)}</text></g>))}
             {[0, 1, 2, 3].map((i) => { const idx = Math.round((i / 3) * (cs.length - 1)); return <text key={i} x={x(idx)} y={H - 6} textAnchor={i === 0 ? "start" : i === 3 ? "end" : "middle"}>{dateFmt(cs[idx].t, range)}</text>; })}
             <path d={area} fill={`url(#g-${coin})`} />
             <motion.path key={range + data.fetchedAt} d={line} fill="none" stroke="#c6ff3d" strokeWidth={1.8} strokeLinejoin="round"
               initial={(reduce ? false : { pathLength: 0 }) as never} animate={{ pathLength: 1 } as never} transition={{ duration: 0.9, ease: "easeOut" }} />
             {live !== null && live >= y0 && live <= y1 && (<g><line x1={PL} x2={W - PR} y1={y(live)} y2={y(live)} stroke="#c6ff3d" strokeOpacity=".5" strokeDasharray="2 4" /><rect x={W - PR} y={y(live) - 9} width={PR} height={18} rx={4} fill="#c6ff3d" /><text x={W - PR + 5} y={y(live) + 3.5} style={{ fill: "#0b1000", fontWeight: 700 }}>{fmtLivePrice(live)}</text></g>)}
             {inRange.map((m, i) => { const cx = PL + ((m.t - tMin) / Math.max(tMax - tMin, 1)) * (W - PL - PR); return (
-              <g key={i}><circle cx={cx} cy={y(m.price)} r={5} fill={m.direction === "long" ? "#35e08a" : "#ff5470"} stroke="#08090b" strokeWidth={2}><title>{m.label}</title></circle></g>
+              <g key={i}><circle cx={cx} cy={y(m.price)} r={5} fill={m.direction === "long" ? "#35e08a" : "#ff5470"} stroke="#102650" strokeWidth={2}><title>{m.label}</title></circle></g>
             ); })}
-            {hc && hover !== null && (<g><line x1={x(hover)} x2={x(hover)} y1={PT} y2={H - PB} stroke="#7a8591" strokeDasharray="3 3" /><circle cx={x(hover)} cy={y(hc.c)} r={4} fill="#c6ff3d" /></g>)}
+            {hc && hover !== null && (<g><line x1={x(hover)} x2={x(hover)} y1={PT} y2={H - PB} stroke="#9db0d4" strokeDasharray="3 3" /><circle cx={x(hover)} cy={y(hc.c)} r={4} fill="#c6ff3d" /></g>)}
           </svg>
         )}
         {hc && hover !== null && (
@@ -160,7 +160,7 @@ export function DepthChart({ coin }: { coin: string }) {
       <svg viewBox={`0 0 ${w} ${h + 16}`} className="chart" role="img" aria-label={`${coin} order book depth`}>
         <path d={path(bids, -1)} fill="rgba(53,224,138,.2)" stroke="#35e08a" strokeWidth={1.4} />
         <path d={path(asks, 1)} fill="rgba(255,84,112,.2)" stroke="#ff5470" strokeWidth={1.4} />
-        <line x1={mid} x2={mid} y1={0} y2={h} stroke="#7a8591" strokeDasharray="3 4" />
+        <line x1={mid} x2={mid} y1={0} y2={h} stroke="#9db0d4" strokeDasharray="3 4" />
         <text x={8} y={h + 12}>{bids.length ? priceFmt(bids[bids.length - 1].px) : ""}</text>
         <text x={mid} y={h + 12} textAnchor="middle">{res.book.mid ? priceFmt(res.book.mid) : ""}</text>
         <text x={w - 8} y={h + 12} textAnchor="end">{asks.length ? priceFmt(asks[asks.length - 1].px) : ""}</text>
@@ -204,7 +204,7 @@ export function PerfChart({ points, windowLabel }: { points: PerfPoint[]; window
   return (
     <div ref={box} style={{ position: "relative" }} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
       <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label={`Per-position ${windowLabel} returns over time`}>
-        {ticks.map((t, i) => (<g key={i}><line x1={PL + 40} x2={W - 16} y1={y(t)} y2={y(t)} stroke={t === 0 ? "#3a4552" : "#1f252c"} strokeDasharray={t === 0 ? "0" : "3 5"} /><text x={PL} y={y(t) + 3}>{t.toFixed(0)}%</text></g>))}
+        {ticks.map((t, i) => (<g key={i}><line x1={PL + 40} x2={W - 16} y1={y(t)} y2={y(t)} stroke={t === 0 ? "rgba(255,255,255,.35)" : "rgba(255,255,255,.12)"} strokeDasharray={t === 0 ? "0" : "3 5"} /><text x={PL} y={y(t) + 3}>{t.toFixed(0)}%</text></g>))}
         <text x={PL + 40} y={H - 6}>{new Date(t0).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</text>
         <text x={W - 16} y={H - 6} textAnchor="end">{new Date(t1).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</text>
         <motion.path d={rollPath} fill="none" stroke="#c6ff3d" strokeWidth={1.6} strokeOpacity={.9} initial={(reduce ? false : { pathLength: 0 }) as never} animate={{ pathLength: 1 } as never} transition={{ duration: 1 }} />

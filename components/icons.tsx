@@ -17,7 +17,7 @@ const P: Record<string, string> = {
 };
 export default function Icon({ name, filled = false }: { name: keyof typeof P | string; filled?: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={P[name] ?? P.dashboard} />
     </svg>
   );

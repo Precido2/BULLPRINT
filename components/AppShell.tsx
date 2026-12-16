@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Icon from "./icons";
 import { LiveStatus } from "./LivePrices";
 import { useGame } from "./GameProvider";
+import SiteFooter from "./SiteFooter";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: "dashboard" },
@@ -65,11 +66,12 @@ function Palette({ onClose }: { onClose: () => void }) {
   );
 }
 
-export default function AppShell({ children }: { children: ReactNode }) {
+export default function AppShell({ children, bot }: { children: ReactNode; bot?: string }) {
   const path = usePathname();
   const { progress } = useGame();
   const [palette, setPalette] = useState(false);
-  const [more, setMore] = useState(false);
+  const tabs = useRef<HTMLElement>(null);
+  const reduce = useReducedMotion();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -79,63 +81,61 @@ export default function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  useEffect(() => { setMore(false); }, [path]);
+  // Keep the current page visible when the tab strip scrolls on small screens.
+  useEffect(() => {
+    const strip = tabs.current, on = strip?.querySelector<HTMLElement>(".active");
+    if (strip && on) strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2;
+  }, [path]);
 
   const lv = progress?.level;
-  const mobileMain = NAV.filter((n) => ["/", "/feed", "/traders", "/markets"].includes(n.href));
-  const mobileMore = NAV.filter((n) => !mobileMain.includes(n));
+  const short = (label: string) => (label === "Live Feed" ? "Feed" : label);
 
   return (
     <div className="shell">
-      <aside className="side" aria-label="Primary">
-        <Link href="/" className="brand"><img src="/icon.svg" alt="" width={28} height={28} /><span>BULL<span className="accent">PRINT</span></span></Link>
-        {NAV.map((n) => (
-          <Link key={n.href} href={n.href} className={`navitem${isActive(path, n.href) ? " active" : ""}`} aria-current={isActive(path, n.href) ? "page" : undefined}>
-            <Icon name={n.icon} />{n.label}
-          </Link>
-        ))}
-        <div className="side-foot">Centaur trader data · Hyperliquid market data. Informational only, not financial advice.</div>
-      </aside>
+      <div className="announce">
+        <span><span className="hide-phone">Trader calls from Centaur, market prices from Hyperliquid. </span>Not financial advice.</span>
+        <Link href="/about#risk">Read the risk notice</Link>
+      </div>
+      <header className="dockwrap">
+        <div className="dock glass">
+          <div className="dock-top">
+            <Link href="/" className="brand"><img src="/icon.svg" alt="" width={34} height={34} /><span>BULL<span className="accent">PRINT</span></span></Link>
+            <button className="searchbtn" onClick={() => setPalette(true)} aria-label="Search"><Icon name="search" /><span>Search traders, assets…</span><kbd>/</kbd></button>
+            <div className="topbar-r">
+              <LiveStatus />
+              <Link href="/achievements" className="xpchip" aria-label="Your level and XP">
+                <span className="lvl">{lv ? lv.index + 1 : "–"}</span>
+                <span className="xpmeta">
+                  <b style={{ fontSize: 12.5 }}>{lv?.name ?? "Rookie"}</b>
+                  <span className="progress" style={{ marginTop: 3 }}><motion.span initial={false} animate={{ width: `${lv?.pct ?? 0}%` }} transition={{ duration: 0.8, ease: "easeOut" }} /></span>
+                </span>
+              </Link>
+            </div>
+          </div>
+          <nav className="tabs" ref={tabs} aria-label="Primary">
+            {NAV.map((n) => {
+              const on = isActive(path, n.href);
+              return (
+                <Link key={n.href} href={n.href} className={`tab${on ? " active" : ""}`} aria-current={on ? "page" : undefined}>
+                  {on && <motion.i layoutId="lens" className="lens" style={{ borderRadius: 999 }} transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 28 }} />}
+                  <Icon name={n.icon} /><span>{short(n.label)}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+      </header>
 
       <div className="main">
-        <header className="topbar">
-          <Link href="/" className="mbrand"><img src="/icon.svg" alt="" width={26} height={26} /><span>BULL<span className="accent">PRINT</span></span></Link>
-          <button className="searchbtn" onClick={() => setPalette(true)} aria-label="Search"><Icon name="search" /><span>Search traders, assets…</span><kbd>/</kbd></button>
-          <div className="topbar-r">
-            <LiveStatus />
-            <Link href="/achievements" className="xpchip" aria-label="Your level and XP">
-              <span className="lvl">{lv ? lv.index + 1 : "–"}</span>
-              <span style={{ display: "grid", lineHeight: 1.2 }}>
-                <b style={{ fontSize: 12.5 }}>{lv?.name ?? "Rookie"}</b>
-                <span className="progress" style={{ marginTop: 3 }}><motion.span initial={false} animate={{ width: `${lv?.pct ?? 0}%` }} transition={{ duration: 0.8, ease: "easeOut" }} /></span>
-              </span>
-            </Link>
-          </div>
-        </header>
         <AnimatePresence mode="wait">
           <motion.main key={path} className="wrap" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: "easeOut" }}>
             {children}
           </motion.main>
         </AnimatePresence>
-        <footer className="foot">
-          Trader data by <a href="https://centaur.io" rel="noopener noreferrer" className="srclink">Centaur</a> · Market data by <a href="https://hyperliquid.xyz" rel="noopener noreferrer" className="srclink">Hyperliquid</a>. Centaur positions and Hyperliquid prices are separate datasets; neither verifies the other. Not financial advice.
-        </footer>
       </div>
 
-      <nav className="bottomnav" aria-label="Primary">
-        {mobileMain.map((n) => (
-          <Link key={n.href} href={n.href} className={`bnitem${isActive(path, n.href) ? " active" : ""}`}><Icon name={n.icon} />{n.label === "Dashboard" ? "Home" : n.label === "Live Feed" ? "Feed" : n.label}</Link>
-        ))}
-        <button className={`bnitem${more ? " active" : ""}`} onClick={() => setMore((m) => !m)} aria-expanded={more}><Icon name="more" />More</button>
-      </nav>
+      <SiteFooter bot={bot} />
       <AnimatePresence>
-        {more && (
-          <motion.div className="modal-back" style={{ alignItems: "end" }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMore(false)}>
-            <motion.div className="palette" style={{ marginTop: 0, marginBottom: 76 }} initial={{ y: 30 }} animate={{ y: 0 }} exit={{ y: 30 }} onClick={(e) => e.stopPropagation()}>
-              {mobileMore.map((n) => (<Link key={n.href} href={n.href} onClick={() => setMore(false)}><Icon name={n.icon} /> {n.label}</Link>))}
-            </motion.div>
-          </motion.div>
-        )}
         {palette && <Palette onClose={() => setPalette(false)} />}
       </AnimatePresence>
     </div>
