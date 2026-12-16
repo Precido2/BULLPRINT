@@ -30,6 +30,8 @@ export default function SiteFooter({ bot }: { bot?: string }) {
             <h4>About</h4>
             <div className="foot-links">
               <Link href="/about#how">How it works</Link><Link href="/about#data">Data sources</Link><Link href="/about#privacy">What we store</Link><Link href="/about#risk">Risk notice</Link>
+              <Link href="/docs">Docs</Link>
+              <a href="https://github.com/Precido2/BULLPRINT" {...EXT}>GitHub</a>
               <a href="https://docs.centaur.io" {...EXT}>Centaur API docs</a>
             </div>
           </div>

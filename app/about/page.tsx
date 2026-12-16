@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = { title: "About · BULLPRINT" };
 
@@ -18,6 +19,10 @@ export default function AboutPage() {
       <section className="card" id="privacy">
         <h2>What we store</h2>
         <p>There are no passwords or sign-ups. A cookie holds a random follower key for up to a year. Against that key we keep the traders you follow, your watchlist and your XP activity. If you link Telegram, we also store your chat ID so alerts can reach you.</p>
+      </section>
+      <section className="card" id="source">
+        <h2>Source code</h2>
+        <p>BULLPRINT is open source. Read the code, report an issue or run your own copy at <a href="https://github.com/Precido2/BULLPRINT" target="_blank" rel="noopener noreferrer">github.com/Precido2/BULLPRINT</a>. For a tour of the app, see the <Link href="/docs">docs</Link>.</p>
       </section>
       <section className="card" id="risk">
         <h2>Risk notice</h2>
