@@ -15,6 +15,7 @@ const NAV = [
   { href: "/traders", label: "Traders", icon: "traders" },
   { href: "/leaderboard", label: "Leaderboard", icon: "leaderboard" },
   { href: "/markets", label: "Markets", icon: "markets" },
+  { href: "/signals", label: "Signals", icon: "markets" },
   { href: "/following", label: "Following", icon: "following" },
   { href: "/achievements", label: "Achievements", icon: "achievements" },
   { href: "/settings", label: "Settings", icon: "settings" },

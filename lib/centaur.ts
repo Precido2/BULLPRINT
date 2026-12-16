@@ -304,3 +304,119 @@ export async function fetchTrending(windowDays: 1 | 7 | 30 = 7): Promise<{ resul
   const data = await call<{ results: TrendingRow[]; calculationAt: string }>("/signals/trending", { windowDays, limit: 50 });
   return { results: data.results, calculationAt: data.calculationAt };
 }
+
+
+// ---------------------------------------------------------------------------------------------
+// Full-surface additions: Position Intelligence views, Theses and webhook management.
+// Shapes follow docs.centaur.io openapi-v2.json. Every call is scope-gated, so callers treat a 403
+// as "this key cannot read it" and hide the panel instead of failing the page.
+// ---------------------------------------------------------------------------------------------
+
+export type PriceStatus = "available" | "missing" | "failed";
+export type SignalCoverage = { requestedAssets: number; availableAssets: number; insufficientHistoryAssets: number; missingAssets: number; failedAssets: number };
+
+export type SmartSide = {
+  direction: "long" | "short";
+  longs: number;
+  shorts: number;
+  net: number;
+  eligibleCount: number;
+  netPercent: number | null;
+  averageEntry: number | null;
+  currentPrice: number | null;
+  currentQuoteAt: string | null;
+  priceStatus: PriceStatus;
+  openReturnPercent: number | null;
+};
+export type SmartMoneyRow = { assetId: number; gap: number | null; smart: SmartSide; crowd: SmartSide };
+
+/** GET /v2/signals/smart-money: top-20% leaders plus asset specialists versus everyone else. */
+export async function fetchSmartMoney(limit = 20): Promise<{ results: SmartMoneyRow[]; calculationAt: string; coverage: SignalCoverage }> {
+  const d = await call<{ results: SmartMoneyRow[]; calculationAt: string; coverage: SignalCoverage }>("/signals/smart-money", { limit });
+  return { results: d.results, calculationAt: d.calculationAt, coverage: d.coverage };
+}
+
+export type CrowdFadeRow = {
+  assetId: number;
+  direction: "long" | "short";
+  traderCount: number;
+  positionCount: number;
+  pricedEntries: number;
+  averageEntry: number | null;
+  currentPrice: number | null;
+  currentQuoteAt: string | null;
+  priceStatus: PriceStatus;
+  openReturnPercent: number | null;
+  net: number;
+  fadeDirection: "long" | "short";
+};
+
+/** GET /v2/signals/crowd-fade: crowded positioning and the opposite (fade) direction. */
+export async function fetchCrowdFade(limit = 20, minAbsNet = 7): Promise<{ results: CrowdFadeRow[]; calculationAt: string; coverage: SignalCoverage }> {
+  const d = await call<{ results: CrowdFadeRow[]; calculationAt: string; coverage: SignalCoverage }>("/signals/crowd-fade", { limit, minAbsNet });
+  return { results: d.results, calculationAt: d.calculationAt, coverage: d.coverage };
+}
+
+export type EarlyOpportunityRow = Omit<CrowdFadeRow, "net" | "fadeDirection"> & {
+  historicalPrice: number | null;
+  historicalQuoteAt: string | null;
+  movementPercent: number | null;
+};
+
+/** GET /v2/signals/early-opportunities: lightly held assets already moving in the held direction. */
+export async function fetchEarlyOpportunities(o: { windowDays?: 1 | 7 | 30; limit?: number } = {}): Promise<{ results: EarlyOpportunityRow[]; calculationAt: string; missingPriceGroups: number }> {
+  const d = await call<{ results: EarlyOpportunityRow[]; calculationAt: string; missingPriceGroups: number }>("/signals/early-opportunities", {
+    windowDays: o.windowDays ?? 7,
+    limit: o.limit ?? 20,
+  });
+  return { results: d.results, calculationAt: d.calculationAt, missingPriceGroups: d.missingPriceGroups };
+}
+
+export type Thesis = {
+  id: number;
+  assetId: number;
+  kind: "standard" | "technical";
+  side: "long" | "short" | "both";
+  title: string;
+  statement: string;
+  category: string;
+  horizon: "tactical" | "swing" | "structural" | null;
+  mustBeTrue: string | null;
+  wrongIf: string | null;
+  status: "invalidated" | "target_hit" | "expired" | "played_out" | "stale" | "emerging" | "active";
+  importance: number;
+  backerCount: number;
+  firstVoicedAt: string | null;
+  lastSupportAt: string | null;
+  end: { at: string; reason: string } | null;
+  debate: { id: number; crux: string; counterpartIds: number[] } | null;
+  supportCounts: { voices: number; tradeEvents: number; tradeViews: number };
+};
+
+/** GET /v2/theses (theses.read): the falsifiable claims traders give for their trades. Text is untrusted social content: render as text only. */
+export async function fetchTheses(o: { state?: "live" | "ended"; limit?: number } = {}): Promise<Thesis[]> {
+  const d = await call<{ theses: Thesis[] }>("/theses", { state: o.state ?? "live", limit: o.limit ?? 20 });
+  return d.theses;
+}
+
+export type WebhookEndpoint = { id: string; url: string; status?: string; eventTypes?: string[]; secret?: string };
+
+/** POST /v2/webhooks (webhooks.manage): registers BULLPRINT's receiver. The signing secret is returned once. */
+export async function createWebhook(url: string, eventTypes: string[]): Promise<WebhookEndpoint> {
+  const apiKey = process.env.CENTAUR_API_KEY;
+  if (!apiKey) throw new CentaurError(0, "CENTAUR_API_KEY is not configured");
+  const res = await fetch(BASE + "/webhooks", {
+    method: "POST",
+    headers: { "x-api-key": apiKey, "content-type": "application/json" },
+    body: JSON.stringify({ url, description: "BULLPRINT real-time ingest", eventTypes }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) throw new CentaurError(res.status, `Centaur /webhooks failed with HTTP ${res.status}`);
+  const body = (await res.json()) as { data: WebhookEndpoint };
+  return body.data;
+}
+
+export async function listWebhooks(): Promise<WebhookEndpoint[]> {
+  const d = await call<WebhookEndpoint[] | { results: WebhookEndpoint[] }>("/webhooks", {});
+  return Array.isArray(d) ? d : d.results ?? [];
+}

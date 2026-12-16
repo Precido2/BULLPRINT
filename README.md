@@ -210,3 +210,7 @@ No new variables. Existing ones are unchanged (`CENTAUR_API_KEY`, `SUPABASE_URL`
 ## Telegram
 
 Alert logic and dedupe (`sent_alerts` primary key) are untouched. Alerts now add a Hyperliquid market-price line (when available; an outage never delays an alert) and a link to the asset page. Market lookup and asset-directory writes are isolated in try/catch so they cannot break ingestion.
+
+## Centaur coverage
+
+Beyond the feed, stats, rankings, open positions and trending, BULLPRINT now reads Smart Money vs Crowd, Crowd Fade, Early Opportunities and Theses (page: `/signals`), and can receive Centaur's signed webhooks at `/api/centaur/webhook` for near-real-time alerts. To enable webhooks, use a Centaur key with the `webhooks.manage` scope, call `POST /api/centaur/webhook/setup` with `Authorization: Bearer $CRON_SECRET`, and store the returned secret as `CENTAUR_WEBHOOK_SECRET`. The per-minute cron remains as the safety net.
