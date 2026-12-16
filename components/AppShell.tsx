@@ -24,6 +24,14 @@ const NAV = [
 ];
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
 
+// Phone bottom bar: three main pages, everything else behind Menu.
+const PRIMARY = ["/", "/feed", "/markets"];
+const EXTRA = [
+  { href: "/docs", label: "Docs", icon: "info" },
+  { href: "/developers", label: "Developers", icon: "external" },
+  { href: "/about", label: "About", icon: "star" },
+];
+
 type Hit = { href: string; label: string; sub?: string; coin?: string };
 
 function Palette({ onClose }: { onClose: () => void }) {
@@ -76,6 +84,16 @@ export default function AppShell({ children, bot }: { children: ReactNode; bot?:
   const [palette, setPalette] = useState(false);
   const tabs = useRef<HTMLElement>(null);
   const reduce = useReducedMotion();
+  const [menu, setMenu] = useState(false);
+  const more = [...NAV.filter((n) => !PRIMARY.includes(n.href)), ...EXTRA];
+
+  useEffect(() => { setMenu(false); }, [path]);
+  useEffect(() => {
+    if (!menu) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [menu]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -141,6 +159,28 @@ export default function AppShell({ children, bot }: { children: ReactNode; bot?:
       </div>
 
       <SiteFooter bot={bot} />
+
+      {menu && (
+        <div className="sheet-back" onClick={() => setMenu(false)}>
+          <nav id="more-menu" className="sheet" aria-label="More pages" onClick={(e) => e.stopPropagation()}>
+            {more.map((n) => (
+              <Link key={n.href} href={n.href} className={isActive(path, n.href) ? "on" : undefined} onClick={() => setMenu(false)}>
+                <Icon name={n.icon} /><span>{n.label}</span>
+              </Link>
+            ))}
+          </nav>
+        </div>
+      )}
+      <nav className="bottombar" aria-label="Primary mobile">
+        {NAV.filter((n) => PRIMARY.includes(n.href)).map((n) => (
+          <Link key={n.href} href={n.href} className={!menu && isActive(path, n.href) ? "on" : undefined} aria-current={isActive(path, n.href) ? "page" : undefined} onClick={() => setMenu(false)}>
+            <Icon name={n.icon} /><span>{short(n.label)}</span>
+          </Link>
+        ))}
+        <button type="button" className={menu || more.some((n) => isActive(path, n.href)) ? "on" : undefined} aria-expanded={menu} aria-controls="more-menu" onClick={() => setMenu((v) => !v)}>
+          <Icon name={menu ? "close" : "menu"} /><span>Menu</span>
+        </button>
+      </nav>
       <AnimatePresence>
         {palette && <Palette onClose={() => setPalette(false)} />}
       </AnimatePresence>
