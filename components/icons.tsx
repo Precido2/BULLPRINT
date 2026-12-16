@@ -18,7 +18,6 @@ const P: Record<string, string> = {
   follow: "M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 5 2.7M19 8v6M16 11h6",
   followed: "M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 5 2.7M16 11l2 2 4-4",
   chevron: "m9 18 6-6-6-6",
-  play: "M7 4v16l13-8z",
 };
 export default function Icon({ name, filled = false }: { name: keyof typeof P | string; filled?: boolean }) {
   return (
