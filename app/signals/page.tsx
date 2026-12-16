@@ -6,113 +6,107 @@ import type { AssetLite } from "@/lib/trader-intelligence";
 
 export const dynamic = "force-dynamic";
 
-const Asset = ({ id, map }: { id: number; map: Map<number, AssetLite> }) => {
+type Map_ = Map<number, AssetLite>;
+
+const Coin = ({ id, map, large }: { id: number; map: Map_; large?: boolean }) => {
   const a = map.get(id);
-  if (!a) return <span className="muted">Asset #{id}</span>;
+  if (!a) return <b>asset #{id}</b>;
   return (
-    <Link href={`/markets/${encodeURIComponent(a.symbol)}`} className="row" style={{ gap: 8 }}>
-      <AssetLogo symbol={a.symbol} url={a.logo_url} />
-      <b className="asset">${a.symbol}</b>
+    <Link href={`/markets/${encodeURIComponent(a.symbol)}`} className="coin">
+      <AssetLogo symbol={a.symbol} url={a.logo_url} large={large} /><b>${a.symbol}</b>
     </Link>
   );
 };
 
-const Unavailable = ({ what }: { what: string }) => <div className="state">{what} is unavailable right now. Your Centaur key may not include this view, or Centaur is busy.</div>;
+const lean = (d: string) => (d === "long" ? "betting on a rise" : d === "short" ? "betting on a fall" : "split down the middle");
+const traders = (n: number) => `${n} trader${n === 1 ? "" : "s"}`;
+const Missing = () => <p className="muted">This part of the story couldn&apos;t be loaded from Centaur just now. Check back in a few minutes.</p>;
 
 export default async function SignalsPage() {
   const [smart, fade, early, theses] = await Promise.all([cachedSmartMoney(), cachedCrowdFade(), cachedEarly(7), cachedTheses()]);
-  const ids = [
-    ...(smart?.data.results ?? []).map((r) => r.assetId),
-    ...(fade?.data.results ?? []).map((r) => r.assetId),
-    ...(early?.data.results ?? []).map((r) => r.assetId),
-    ...(theses?.data ?? []).map((t) => t.assetId),
-  ];
+  const duel = [...(smart?.data.results ?? [])].sort((a, b) => (b.gap ?? -1) - (a.gap ?? -1));
+  const crowd = [...(fade?.data.results ?? [])].sort((a, b) => b.traderCount - a.traderCount).slice(0, 6);
+  const birds = (early?.data.results ?? []).slice(0, 6);
+  const ideas = (theses?.data ?? []).slice(0, 5);
+  const ids = [...duel.slice(0, 6), ...crowd, ...birds, ...ideas].map((r) => r.assetId);
   const assets = await assetsFor(ids);
+  const top = duel[0];
+  const name = (id: number) => assets.get(id)?.symbol ?? `asset #${id}`;
 
   return (
-    <div className="stack">
-      <Reveal>
-        <h1>Signals</h1>
-        <p className="sub">Calculated views of what tracked traders hold right now, straight from Centaur Position Intelligence. They describe positioning, they do not predict price.</p>
+    <article className="story">
+      <Reveal className="card story-head">
+        {top && <Coin id={top.assetId} map={assets} large />}
+        <h1>{!top ? "Today on the trading floor"
+          : top.smart.direction !== top.crowd.direction ? `The pros and the crowd are at odds over ${name(top.assetId)}`
+          : `${name(top.assetId)}: same side, different conviction`}</h1>
+        <p>A live read of what tracked traders are holding, told in four short chapters. It updates as their positions change.</p>
       </Reveal>
 
-      <Reveal delay={0.05} className="card">
-        <h2>Smart money vs crowd</h2>
-        <p className="small muted" style={{ marginTop: 0 }}>Top performers and asset specialists compared with everyone else. A big gap means the best traders and the crowd disagree.</p>
-        {!smart ? <Unavailable what="Smart money" /> : smart.data.results.length === 0 ? <div className="state">No assets meet the thresholds right now.</div> : (
-          <div className="stack" style={{ gap: 12 }}>
-            {smart.data.results.slice(0, 8).map((r) => (
-              <div key={r.assetId} className="row-between" style={{ flexWrap: "wrap", gap: 8 }}>
-                <Asset id={r.assetId} map={assets} />
-                <span className="small">
-                  Smart: <span className={`pill ${r.smart.direction}`}>{r.smart.direction.toUpperCase()}</span> <span className="muted">({r.smart.longs}L / {r.smart.shorts}S)</span>
-                  {" · "}Crowd: <span className={`pill ${r.crowd.direction}`}>{r.crowd.direction.toUpperCase()}</span> <span className="muted">({r.crowd.longs}L / {r.crowd.shorts}S)</span>
-                  {r.gap !== null && <> · gap <b className="mono">{r.gap.toFixed(0)} pts</b></>}
-                </span>
+      <Reveal className="card">
+        <h2>1. The showdown</h2>
+        <p>In one corner, the top performers. In the other, everyone else.</p>
+        {!smart ? <Missing /> : !top ? <p>A quiet day: no asset has enough traders on it to stage a fight.</p> : (
+          <div className="story-grid">
+            {duel.slice(0, 6).map((r) => (
+              <div className="story-item" key={r.assetId}>
+                <Coin id={r.assetId} map={assets} />
+                <p>The pros are {lean(r.smart.direction)} ({r.smart.longs} long, {r.smart.shorts} short). The crowd is {lean(r.crowd.direction)} ({r.crowd.longs} long, {r.crowd.shorts} short).{r.gap !== null && ` That is a ${r.gap.toFixed(0)}-point gap.`}</p>
               </div>
             ))}
           </div>
         )}
-        {smart && <div style={{ marginTop: 12 }}><SourceStamp source="Centaur · Smart Money vs Crowd" at={smart.data.calculationAt} stale={smart.stale} /></div>}
+        {smart && <SourceStamp source="Centaur · Smart Money vs Crowd" at={smart.data.calculationAt} stale={smart.stale} />}
       </Reveal>
 
-      <div className="cols">
-        <Reveal delay={0.1} className="stack">
-          <div className="card">
-            <h2>Early opportunities · 7d</h2>
-            <p className="small muted" style={{ marginTop: 0 }}>Assets only 2 or 3 traders hold that have already moved 10% or more in the held direction.</p>
-            {!early ? <Unavailable what="Early opportunities" /> : early.data.results.length === 0 ? <div className="state">Nothing matches right now.</div> : (
-              <div className="stack" style={{ gap: 10 }}>
-                {early.data.results.slice(0, 8).map((r) => (
-                  <div key={`${r.assetId}-${r.direction}`} className="row-between">
-                    <span className="row" style={{ gap: 8 }}><Asset id={r.assetId} map={assets} /><span className={`pill ${r.direction}`}>{r.direction.toUpperCase()}</span></span>
-                    <span className="small mono">{r.traderCount} traders · move <span className={(r.movementPercent ?? 0) >= 0 ? "pos" : "neg"}>{fmtPct(r.movementPercent)}</span></span>
-                  </div>
-                ))}
+      <Reveal className="card">
+        <h2>2. The early birds</h2>
+        <p>Only a couple of traders are in these, and the price has already started moving their way.</p>
+        {!early ? <Missing /> : !birds.length ? <p>No early birds right now. Nothing lightly held has moved far enough.</p> : (
+          <div className="story-grid">
+            {birds.map((r) => (
+              <div className="story-item" key={`${r.assetId}-${r.direction}`}>
+                <Coin id={r.assetId} map={assets} />
+                <p>{traders(r.traderCount)} went <span className={`pill ${r.direction}`}>{r.direction}</span>. Price change since: <b>{fmtPct(r.movementPercent)}</b>.</p>
               </div>
-            )}
-            {early && <div style={{ marginTop: 12 }}><SourceStamp source="Centaur · Early Opportunities" at={early.data.calculationAt} stale={early.stale} /></div>}
+            ))}
           </div>
+        )}
+        {early && <SourceStamp source="Centaur · Early Opportunities" at={early.data.calculationAt} stale={early.stale} />}
+      </Reveal>
 
-          <div className="card">
-            <h2>Crowd fade</h2>
-            <p className="small muted" style={{ marginTop: 0 }}>Where many traders hold the same side. The fade is the opposite direction, shown for context.</p>
-            {!fade ? <Unavailable what="Crowd fade" /> : fade.data.results.length === 0 ? <div className="state">No crowded positions right now.</div> : (
-              <div className="stack" style={{ gap: 10 }}>
-                {fade.data.results.slice(0, 8).map((r) => (
-                  <div key={`${r.assetId}-${r.direction}`} className="row-between">
-                    <span className="row" style={{ gap: 8 }}><Asset id={r.assetId} map={assets} /><span className={`pill ${r.direction}`}>{r.traderCount} {r.direction}</span></span>
-                    <span className="small mono muted">crowd return {r.openReturnPercent !== null ? <span className={r.openReturnPercent >= 0 ? "pos" : "neg"}>{fmtPct(r.openReturnPercent)}</span> : "n/a"} · fade {r.fadeDirection}</span>
-                  </div>
-                ))}
+      <Reveal className="card">
+        <h2>3. The crowded room</h2>
+        <p>When lots of people squeeze onto one side, some traders like to look the other way. That is called fading the crowd.</p>
+        {!fade ? <Missing /> : !crowd.length ? <p>Plenty of elbow room today. No position looks crowded.</p> : (
+          <div className="story-grid">
+            {crowd.map((r) => (
+              <div className="story-item" key={`${r.assetId}-${r.direction}`}>
+                <Coin id={r.assetId} map={assets} />
+                <p>{traders(r.traderCount)} are <span className={`pill ${r.direction}`}>{r.direction}</span>{r.openReturnPercent !== null && <>, with a crowd return of <b>{fmtPct(r.openReturnPercent)}</b></>}. A fader would look {r.fadeDirection}.</p>
               </div>
-            )}
-            {fade && <div style={{ marginTop: 12 }}><SourceStamp source="Centaur · Crowd Fade" at={fade.data.calculationAt} stale={fade.stale} /></div>}
+            ))}
           </div>
-        </Reveal>
+        )}
+        {fade && <SourceStamp source="Centaur · Crowd Fade" at={fade.data.calculationAt} stale={fade.stale} />}
+      </Reveal>
 
-        <Reveal delay={0.15} className="stack">
-          <div className="card">
-            <h2>Top theses</h2>
-            <p className="small muted" style={{ marginTop: 0 }}>The reasons traders give for their trades, ranked by how many credible voices back them. Text comes from public posts, shown as written.</p>
-            {!theses ? <Unavailable what="Theses" /> : theses.data.length === 0 ? <div className="state">No live theses right now.</div> : (
-              <div className="stack" style={{ gap: 14 }}>
-                {theses.data.slice(0, 8).map((t) => (
-                  <div key={t.id} className="stack" style={{ gap: 4 }}>
-                    <div className="row-between"><Asset id={t.assetId} map={assets} /><span className="row" style={{ gap: 6 }}><span className={`pill ${t.side === "both" ? "outline" : t.side}`}>{t.side.toUpperCase()}</span><span className="pill outline">{t.status}</span></span></div>
-                    <div className="name">{t.title}</div>
-                    <div className="small muted">{t.statement}</div>
-                    {t.wrongIf && <div className="small"><b>Wrong if:</b> <span className="muted">{t.wrongIf}</span></div>}
-                    <div className="small muted">{t.backerCount} backer{t.backerCount === 1 ? "" : "s"} · {t.category}{t.horizon ? ` · ${t.horizon}` : ""}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-            {theses && <div style={{ marginTop: 12 }}><SourceStamp source="Centaur · Theses" at={theses.fetchedAt} stale={theses.stale} /></div>}
+      <Reveal className="card">
+        <h2>4. In their own words</h2>
+        <p>The reasons behind the trades, taken from public posts.</p>
+        {!theses ? <Missing /> : !ideas.length ? <p>Nobody has put forward a live thesis right now.</p> : ideas.map((t) => (
+          <div className="story-idea" key={t.id}>
+            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}><Coin id={t.assetId} map={assets} /><span className={`pill ${t.side === "both" ? "outline" : t.side}`}>{t.side}</span><span className="pill outline">{t.status}</span></div>
+            <h3>{t.title}</h3>
+            <p>{t.statement}</p>
+            {t.wrongIf && <p><b>Wrong if:</b> {t.wrongIf}</p>}
+            <p className="small muted">{t.backerCount} backer{t.backerCount === 1 ? "" : "s"}</p>
           </div>
-        </Reveal>
-      </div>
-      <p className="small muted">Signals are calculated from public posts and stored prices. They are not financial advice.</p>
-    </div>
+        ))}
+        {theses && <SourceStamp source="Centaur · Theses" at={theses.fetchedAt} stale={theses.stale} />}
+      </Reveal>
+
+      <p className="small muted">The end, for now. This story describes positioning from public posts and stored prices. It does not predict price and is not financial advice.</p>
+    </article>
   );
 }
