@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Skel, SourceStamp } from "./ui";
 import { fmtLivePrice, useLivePrice } from "./LivePrices";
+import Avatar from "./Avatar";
 
 export function SplitBar({ long, short, large }: { long: number; short: number; large?: boolean }) {
   const reduce = useReducedMotion();
@@ -47,7 +48,9 @@ const priceFmt = (n: number) => (n >= 1000 ? n.toLocaleString("en-US", { maximum
 const dateFmt = (t: number, range: string) => new Date(t).toLocaleString("en-US", range === "1D" ? { hour: "2-digit", minute: "2-digit" } : range === "90D" ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", hour: "2-digit" });
 
 type Candle = { t: number; o: number; h: number; l: number; c: number; v: number };
-export type Marker = { t: number; price: number; direction: "long" | "short"; label: string };
+export type Marker = { t: number; price: number; direction: "long" | "short"; type: string; traderId: number; name: string; avatar: string | null; text: string; url: string | null };
+
+const ACTION: Record<string, string> = { open: "Opened", close: "Closed", increase: "Added to", decrease: "Trimmed" };
 
 export function PriceChart({ coin, markers = [], onInteract }: { coin: string; markers?: Marker[]; onInteract?: () => void }) {
   const reduce = useReducedMotion();
@@ -56,6 +59,7 @@ export function PriceChart({ coin, markers = [], onInteract }: { coin: string; m
   const [err, setErr] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const [who, setWho] = useState<number | null>(null);
   const live = useLivePrice(coin);
 
   useEffect(() => {
@@ -89,7 +93,16 @@ export function PriceChart({ coin, markers = [], onInteract }: { coin: string; m
 
   const hc = hover !== null ? cs[hover] : null;
   const ticks = [0, 1, 2, 3].map((i) => y0 + ((y1 - y0) * i) / 3);
-  const inRange = markers.filter((m) => m.t >= tMin && m.t <= tMax + 3600e3);
+  const inRange = markers.filter((m) => m.t >= tMin && m.t <= tMax + 3600e3 && m.price >= y0 && m.price <= y1).sort((a, b) => a.t - b.t);
+  // Place each picture at its time and price, nudging it sideways if it would cover an earlier one.
+  const pins: { m: Marker; cx: number; cy: number }[] = [];
+  for (const m of inRange) {
+    let cx = PL + Math.min((m.t - tMin) / Math.max(tMax - tMin, 1), 1) * (W - PL - PR);
+    const cy = y(m.price);
+    for (let n = 0; n < 8 && pins.some((p) => Math.abs(p.cx - cx) < 18 && Math.abs(p.cy - cy) < 18); n++) cx -= 18;
+    pins.push({ m, cx: Math.max(cx, PL), cy });
+  }
+  const sel = who !== null ? pins[who] : undefined;
 
   return (
     <div>
@@ -101,7 +114,7 @@ export function PriceChart({ coin, markers = [], onInteract }: { coin: string; m
         </div>
         {change !== null && <span className={`mono ${change >= 0 ? "pos" : "neg"}`}>{change >= 0 ? "+" : ""}{change.toFixed(2)}% over {range} (market price)</span>}
       </div>
-      <div ref={box} style={{ position: "relative" }} onPointerMove={onMove} onPointerLeave={() => setHover(null)} onPointerDown={onMove}>
+      <div ref={box} style={{ position: "relative" }} onPointerMove={onMove} onPointerLeave={() => { setHover(null); setWho(null); }} onPointerDown={onMove}>
         {!data && !err && <Skel h={300} r={12} />}
         {err && <div className="state error" style={{ height: 300, display: "grid", placeItems: "center" }}>Price history is unavailable right now.</div>}
         {data && cs.length === 0 && <div className="state">No candles returned for this range.</div>}
@@ -114,13 +127,25 @@ export function PriceChart({ coin, markers = [], onInteract }: { coin: string; m
             <motion.path key={range + data.fetchedAt} d={line} fill="none" stroke="var(--lime)" strokeWidth={1.8} strokeLinejoin="round"
               initial={(reduce ? false : { pathLength: 0 }) as never} animate={{ pathLength: 1 } as never} transition={{ duration: 0.9, ease: "easeOut" }} />
             {live !== null && live >= y0 && live <= y1 && (<g><line x1={PL} x2={W - PR} y1={y(live)} y2={y(live)} stroke="var(--lime)" strokeOpacity=".5" strokeDasharray="2 4" /><rect x={W - PR} y={y(live) - 9} width={PR} height={18} rx={4} fill="var(--lime)" /><text x={W - PR + 5} y={y(live) + 3.5} style={{ fill: "#0b1000", fontWeight: 700 }}>{fmtLivePrice(live)}</text></g>)}
-            {inRange.map((m, i) => { const cx = PL + ((m.t - tMin) / Math.max(tMax - tMin, 1)) * (W - PL - PR); return (
-              <g key={i}><circle cx={cx} cy={y(m.price)} r={5} fill={m.direction === "long" ? "#35e08a" : "#ff5470"} stroke="var(--solid)" strokeWidth={2}><title>{m.label}</title></circle></g>
-            ); })}
             {hc && hover !== null && (<g><line x1={x(hover)} x2={x(hover)} y1={PT} y2={H - PB} stroke="var(--muted)" strokeDasharray="3 3" /><circle cx={x(hover)} cy={y(hc.c)} r={4} fill="var(--lime)" /></g>)}
           </svg>
         )}
-        {hc && hover !== null && (
+        {data && pins.map(({ m, cx, cy }, i) => (
+          <button key={`${range}-${i}`} type="button" className={`pin ${m.direction}${who === i ? " on" : ""}`} style={{ left: `${(cx / W) * 100}%`, top: `${(cy / H) * 100}%` }}
+            aria-label={`${m.name}: ${ACTION[m.type] ?? m.type} ${m.direction} at ${priceFmt(m.price)}`}
+            onPointerEnter={() => setWho(i)} onPointerLeave={(e) => { if (e.pointerType === "mouse") setWho(null); }} onFocus={() => setWho(i)} onBlur={() => setWho(null)} onClick={() => setWho(i)}>
+            <Avatar name={m.name} url={m.avatar} />
+          </button>
+        ))}
+        {sel && (
+          <div className="pincard" style={{ left: `${Math.min(Math.max((sel.cx / W) * 100, 24), 76)}%`, top: `${(sel.cy / H) * 100}%`, transform: sel.cy > H / 2 ? "translate(-50%, calc(-100% - 18px))" : "translate(-50%, 18px)" }}>
+            <b>{sel.m.name}</b>
+            <div><span className={`pill ${sel.m.direction}`}>{ACTION[sel.m.type] ?? sel.m.type} {sel.m.direction}</span> <span className="mono">{priceFmt(sel.m.price)}</span></div>
+            <div className="muted">{new Date(sel.m.t).toLocaleString()}</div>
+            {sel.m.text && <p>{sel.m.text}</p>}
+          </div>
+        )}
+        {!sel && hc && hover !== null && (
           <div className="tip" style={{ left: `${Math.min(Math.max((x(hover) / W) * 100, 12), 78)}%`, top: 8, transform: "translateX(-50%)" }}>
             <div className="muted">{new Date(hc.t).toLocaleString()}</div>
             <div className="mono">O {priceFmt(hc.o)} · H {priceFmt(hc.h)}</div>
@@ -130,7 +155,7 @@ export function PriceChart({ coin, markers = [], onInteract }: { coin: string; m
       </div>
       <div style={{ marginTop: 8 }} className="row-between">
         <SourceStamp source="Hyperliquid candleSnapshot" at={data?.fetchedAt ?? null} stale={data?.stale} />
-        {inRange.length > 0 && <div className="legend"><span><i style={{ background: "var(--long)" }} />Long call</span><span><i style={{ background: "var(--short)" }} />Short call</span><span>Dots plot the price Centaur recorded for each call</span></div>}
+        {inRange.length > 0 && <div className="legend"><span><i style={{ background: "var(--long)" }} />Long call</span><span><i style={{ background: "var(--short)" }} />Short call</span><span>Hover or tap a picture to see what that trader did</span></div>}
       </div>
     </div>
   );

@@ -727,3 +727,11 @@ html[data-theme="light"] .story { --text: #f5f6f8; --text-2: #c9ced6; --muted: #
 }
 @keyframes edge-dot { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 @media (prefers-reduced-motion: reduce) { :is(.card, .hero, .dock, .xcol, .xbox, .tick, .foot-in, .docs-nav, .sig .sig-item)::after { display: none; } }
+
+/* ---------- trader pictures on the price chart ---------- */
+.pin { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid var(--long); background: var(--solid); color: var(--text); cursor: pointer; z-index: 2; }
+.pin.short { border-color: var(--short); }
+.pin.on { z-index: 4; transform: translate(-50%, -50%) scale(1.3); }
+.pin .avatar { display: grid; place-items: center; width: 100%; height: 100%; border: 0; font-size: 11px; }
+.pincard { position: absolute; z-index: 6; width: min(240px, 70vw); padding: 10px 12px; display: grid; gap: 6px; font-size: 12px; border-radius: 14px; background: var(--solid); border: 1px solid var(--line-2); box-shadow: 0 10px 30px -10px #000; pointer-events: none; }
+.pincard p { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }

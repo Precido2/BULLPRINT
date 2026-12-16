@@ -7,7 +7,7 @@ import { assetDirectory, cachedOpenBook, cachedTraderStats, traderDirectory, typ
 import { hlCoinFor, loadMarkets } from "@/lib/market-data";
 import { followedSet, loadFeed } from "@/lib/feed";
 import { readFollowerKey } from "@/lib/identity";
-import { fmtCompactUsd, fmtFunding, fmtPct, fmtPrice } from "@/lib/text";
+import { fmtCompactUsd, fmtFunding, fmtPct, fmtPrice, toPlainText } from "@/lib/text";
 import AssetCharts, { AssetPrice } from "@/components/AssetCharts";
 import CallCard from "@/components/CallCard";
 import Track from "@/components/Track";
@@ -52,7 +52,12 @@ export default async function AssetPage({ params }: { params: { symbol: string }
   const holders = [...byTrader.entries()].sort((a, b) => b[1].long + b[1].short - (a[1].long + a[1].short)).slice(0, 12);
 
   const events = feed.flatMap((g) => g.events.filter((e) => e.assetId === asset.id).map((e) => ({ g, e })));
-  const markers: Marker[] = events.filter(({ e }) => e.price !== null && e.type === "open").map(({ g, e }) => ({ t: new Date(e.timeOfEvent).getTime(), price: e.price as number, direction: e.direction, label: `${g.trader.name} ${e.direction} @ ${fmtPrice(e.price)}` }));
+  // The chart covers up to 90 days, so it reads further back than the recent-calls list.
+  const history = await loadFeed({ assetId: asset.id, limit: 100 }).catch(() => feed);
+  const markers: Marker[] = history.flatMap((g) => g.events.filter((e) => e.assetId === asset.id && e.price !== null).map((e) => ({
+    t: new Date(e.timeOfEvent).getTime(), price: e.price as number, direction: e.direction, type: e.type,
+    traderId: g.trader.id, name: g.trader.name, avatar: g.trader.avatarUrl, text: toPlainText(g.source.text, 140), url: g.source.url,
+  })));
   const active = new Map<number, number>();
   events.forEach(({ e }) => active.set(e.traderId, (active.get(e.traderId) ?? 0) + 1));
   const stat30 = statsR?.data[0]?.summary.marketPositioning ?? null;
