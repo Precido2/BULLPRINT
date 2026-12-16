@@ -55,18 +55,23 @@ async function alertNewOpens(groups: FeedGroup[]): Promise<number> {
   if (!pairs.length) return 0;
 
   const traderIds = [...new Set(pairs.map((p) => p.e.traderId))];
-  const { data: follows, error: fErr } = await sb
-    .from("follows")
-    .select("follower_key, trader_id")
-    .in("trader_id", traderIds)
-    .like("follower_key", "tg:%");
-  if (fErr) throw new Error(`follows read: ${fErr.message}`);
+  const follows: { follower_key: string; trader_id: number }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from("follows").select("follower_key, trader_id").in("trader_id", traderIds).like("follower_key", "tg:%").order("id").range(from, from + 999);
+    if (error) throw new Error(`follows read: ${error.message}`);
+    follows.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
   const rules = await loadRules();
-  if (!follows?.length && !rules.length) return 0;
+  if (!follows.length && !rules.length) return 0;
 
-  const chatIds = [...new Set([...(follows ?? []).map((f) => Number(String(f.follower_key).slice(3))), ...rules.map((r) => r.chat_id)])];
-  const { data: links } = await sb.from("telegram_links").select("chat_id, muted").in("chat_id", chatIds);
-  const unmuted = new Set((links ?? []).filter((l) => !l.muted).map((l) => Number(l.chat_id)));
+  const chatIds = [...new Set([...follows.map((f) => Number(String(f.follower_key).slice(3))), ...rules.map((r) => r.chat_id)])];
+  const unmuted = new Set<number>();
+  for (let i = 0; i < chatIds.length; i += 500) {
+    const { data: links, error } = await sb.from("telegram_links").select("chat_id, muted").in("chat_id", chatIds.slice(i, i + 500));
+    if (error) throw new Error(`telegram_links read: ${error.message}`);
+    for (const l of links ?? []) if (!l.muted) unmuted.add(Number(l.chat_id));
+  }
 
   const stats = await statsFor(traderIds);
   // Market context is decoration from a second provider; an outage must never delay or drop an alert.
@@ -80,7 +85,7 @@ async function alertNewOpens(groups: FeedGroup[]): Promise<number> {
 
   for (const { g, e } of pairs) {
     // A rule naming this trader replaces plain follow alerts for that chat.
-    const followers = (follows ?? [])
+    const followers = follows
       .filter((f) => f.trader_id === e.traderId)
       .map((f) => Number(String(f.follower_key).slice(3)))
       .filter((c) => !rules.some((r) => r.chat_id === c && r.trader_id === e.traderId));

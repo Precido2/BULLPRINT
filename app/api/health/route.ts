@@ -1,5 +1,5 @@
 // Setup diagnostics. Open /api/health after deploying to see exactly what is missing.
-// Returns only booleans and short error text, never secret values.
+// Protected by CRON_SECRET: send "Authorization: Bearer <CRON_SECRET>".
 import { NextResponse } from "next/server";
 import { db } from "@/lib/supabase";
 
@@ -53,10 +53,14 @@ async function supabaseProbe() {
   return out;
 }
 
-export async function GET() {
+export async function GET(req: Request) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
+    return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  }
   const env = Object.fromEntries(ENV.map((k) => [k, Boolean(process.env[k])]));
   const tables: Record<string, unknown> = {};
-  for (const t of ["feed_groups", "traders", "follows", "telegram_links", "sent_alerts", "poll_state"]) {
+  for (const t of ["feed_groups", "traders", "follows", "telegram_links", "sent_alerts", "poll_state", "alert_rules"]) {
     tables[t] = await tableCheck(t);
   }
 

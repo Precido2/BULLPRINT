@@ -7,7 +7,7 @@ export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
   const coin = sp.get("coin") ?? "";
   const range = (sp.get("range") ?? "7D") as RangeKey;
-  if (!(range in RANGES)) return json({ ok: false, error: "bad_range" }, undefined, 400);
+  if (!Object.prototype.hasOwnProperty.call(RANGES, range)) return json({ ok: false, error: "bad_range" }, undefined, 400);
   try {
     // Only coins Hyperliquid itself lists may be requested, so arbitrary input never reaches the upstream.
     const { data: m } = await getMarkets();

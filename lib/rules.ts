@@ -11,11 +11,15 @@ export function parseRule(payload: string) {
   return { trader_id: Number(m[1]), asset: m[2], direction: m[3] as Rule["direction"], min_win_rate: Number(m[4]) };
 }
 
-/** Returns [] if rules can't be read, so ordinary follow alerts are never blocked. */
+/** Returns what it can read; a failure never blocks ordinary follow alerts. */
 export async function loadRules(): Promise<Rule[]> {
-  const { data, error } = await db().from("alert_rules").select("*").limit(5000);
-  if (error) console.error("alert_rules read:", error.message);
-  return (data ?? []).map((r) => ({ ...r, chat_id: Number(r.chat_id), trader_id: Number(r.trader_id) })) as Rule[];
+  const out: Rule[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db().from("alert_rules").select("*").order("id").range(from, from + 999);
+    if (error) console.error("alert_rules read:", error.message);
+    out.push(...(data ?? []).map((r) => ({ ...r, chat_id: Number(r.chat_id), trader_id: Number(r.trader_id) }) as Rule));
+    if (!data || data.length < 1000) return out;
+  }
 }
 
 export function ruleMatches(r: Rule, e: FeedEvent, stat?: TraderStat): boolean {

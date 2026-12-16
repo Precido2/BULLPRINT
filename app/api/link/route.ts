@@ -7,7 +7,19 @@ import { migrateProgress } from "@/lib/progress";
 
 export const dynamic = "force-dynamic";
 
+// Slows down guessing of link codes. Counted per server instance, so it is a brake rather than a hard wall.
+const tries = new Map<string, { n: number; reset: number }>();
+function limited(req: Request) {
+  const id = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+  const now = Date.now();
+  if (tries.size > 5000) tries.clear();
+  const t = tries.get(id);
+  if (!t || t.reset < now) { tries.set(id, { n: 1, reset: now + 600_000 }); return false; }
+  return ++t.n > 8;
+}
+
 export async function POST(req: Request) {
+  if (limited(req)) return NextResponse.json({ ok: false, error: "too_many_attempts" }, { status: 429 });
   const body = (await req.json().catch(() => null)) as { code?: unknown } | null;
   const code = typeof body?.code === "string" ? body.code.trim().toUpperCase() : "";
   if (!/^[A-F0-9]{6}$/.test(code)) return NextResponse.json({ ok: false, error: "invalid_code" }, { status: 400 });
