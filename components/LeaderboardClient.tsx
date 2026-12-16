@@ -54,7 +54,7 @@ export default function LeaderboardClient({ boards, assets, minPositions }: { bo
               <td className={`num ${c.fmt === "pct" && r.metric !== null ? (r.metric >= 0 ? "pos" : "neg") : ""}`}><b>{fmt(r)}</b></td>
               <td className="num hide-sm">{r.win !== null ? `${r.win.toFixed(0)}%` : "n/a"}</td>
               <td className="num hide-sm">{fmtPct(r.avg)}</td>
-              <td className="num">{r.scored}/{r.sampled}{low && <span className="pill warn" style={{ marginLeft: 8 }} title="Fewer than 10 scored positions">small sample</span>}</td>
+              <td className="num">{r.scored}/{r.sampled}{low && <span className="pill warn flag" title="Fewer than 10 scored positions"><span aria-hidden="true" className="flag-i">⚠</span><span className="flag-t">small sample</span></span>}</td>
             </tr>);
           })}</tbody>
         </table></div>

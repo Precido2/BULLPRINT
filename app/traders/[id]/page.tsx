@@ -84,7 +84,7 @@ export default async function TraderPage({ params }: { params: { id: string } })
             {(["1D", "7D", "30D"] as const).map((w) => { const p = perf[w]; return (
               <div className="card" key={w}>
                 <div className="row-between"><b>{w}</b><span className="small muted">{p.coverage.scoredPositionsCount}/{p.positionsCount} scored · {(p.coverage.ratio * 100).toFixed(0)}% coverage</span></div>
-                <div className="grid g3" style={{ marginTop: 10, gap: 8 }}>
+                <div className="stats3">
                   <div><div className="statlabel">Win rate</div><div className="statvalue" style={{ fontSize: 22 }}>{p.winRatePercentage != null ? `${p.winRatePercentage.toFixed(0)}%` : "n/a"}</div></div>
                   <div><div className="statlabel">Avg</div><div className={`statvalue ${(p.averageReturnPercentage ?? 0) >= 0 ? "pos" : "neg"}`} style={{ fontSize: 22 }}>{fmtPct(p.averageReturnPercentage)}</div></div>
                   <div><div className="statlabel">Median</div><div className="statvalue" style={{ fontSize: 22 }}>{fmtPct(p.medianReturnPercentage)}</div></div>
@@ -124,7 +124,7 @@ export default async function TraderPage({ params }: { params: { id: string } })
           <div className="card" style={{ height: "100%" }}>
             <h2>Open positions</h2>
             {openR === null ? <div className="state">Open positions are temporarily unavailable.</div> : open.length === 0 ? <div className="muted">No open positions right now.</div> : (
-              <div className="table-wrap" style={{ border: 0 }}><table className="table" style={{ minWidth: 380 }}>
+              <div className="table-wrap" style={{ border: 0 }}><table className="table t-sm">
                 <thead><tr><th>Asset</th><th>Side</th><th className="num">Entry</th><th className="num">Centaur return</th></tr></thead>
                 <tbody>{open.map((p) => { const a = assets.get(p.assetId); const coin = a && markets ? hlCoinFor(a, markets.data) : null; const mk = coin && markets ? markets.data[coin].markPx : null; const mv = mk && p.openPrice ? (mk / p.openPrice - 1) * 100 : null; return (
                   <tr key={p.id}>
@@ -144,10 +144,10 @@ export default async function TraderPage({ params }: { params: { id: string } })
         <Reveal delay={0.16}>
           <div className="card"><h2>Historical trade activity</h2>
             <div className="table-wrap" style={{ border: 0 }}><table className="table">
-              <thead><tr><th>Opened</th><th>Asset</th><th>Side</th><th className="num">Entry</th><th className="num">1D</th><th className="num">7D</th><th className="num">30D</th></tr></thead>
+              <thead><tr><th>Opened</th><th>Asset</th><th>Side</th><th className="num hide-sm">Entry</th><th className="num">1D</th><th className="num hide-sm">7D</th><th className="num">30D</th></tr></thead>
               <tbody>{hist.slice(0, 15).map((p) => (<tr key={p.id}>
-                <td>{new Date(p.openAt).toLocaleDateString()}</td><td><span className="row asset" style={{ gap: 8, flexWrap: "nowrap" }}><AssetLogo symbol={sym(p.assetId)} url={assets.get(p.assetId)?.logo_url} />${sym(p.assetId)}</span></td><td><span className={`pill ${p.direction}`}>{p.direction.toUpperCase()}</span></td><td className="num">{fmtPrice(p.openPrice)}{p.openPriceStatus === "provisional" && <span className="muted small"> prov.</span>}</td>
-                {(["1D", "7D", "30D"] as const).map((w) => { const r = p.timeBasedPerformances[w]?.returnPercentage ?? null; return <td key={w} className={`num ${r === null ? "muted" : r >= 0 ? "pos" : "neg"}`}>{r === null ? "n/a" : fmtPct(r)}</td>; })}
+                <td>{new Date(p.openAt).toLocaleDateString()}</td><td><span className="row asset" style={{ gap: 8, flexWrap: "nowrap" }}><AssetLogo symbol={sym(p.assetId)} url={assets.get(p.assetId)?.logo_url} />${sym(p.assetId)}</span></td><td><span className={`pill ${p.direction}`}>{p.direction.toUpperCase()}</span></td><td className="num hide-sm">{fmtPrice(p.openPrice)}{p.openPriceStatus === "provisional" && <span className="muted small"> prov.</span>}</td>
+                {(["1D", "7D", "30D"] as const).map((w) => { const r = p.timeBasedPerformances[w]?.returnPercentage ?? null; return <td key={w} className={`num${w === "7D" ? " hide-sm" : ""} ${r === null ? "muted" : r >= 0 ? "pos" : "neg"}`}>{r === null ? "n/a" : fmtPct(r)}</td>; })}
               </tr>))}</tbody>
             </table></div>
           </div>

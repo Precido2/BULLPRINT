@@ -28,8 +28,8 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html { background: var(--bg); scroll-behavior: smooth; }
-body { margin: 0; min-height: 100vh; color: var(--text); font: 14.5px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+html { background: var(--bg); scroll-behavior: smooth; overflow-x: hidden; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; max-width: 100%; overflow-x: clip; overflow-wrap: break-word; -webkit-tap-highlight-color: transparent; color: var(--text); font: 14.5px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
 /* soft colour fields behind the glass, so the frost has something to pick up */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background:
   radial-gradient(52vw 46vh at 8% 4%, rgba(64, 156, 255, .48), transparent 70%),
@@ -43,7 +43,7 @@ button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; border-radius: 6px; }
 
 /* ---------- shell ---------- */
-.shell { min-height: 100vh; display: flex; flex-direction: column; }
+.shell { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; width: 100%; min-width: 0; }
 svg { flex: none; }
 .accent { color: var(--lime); }
 .announce { display: flex; justify-content: center; gap: 6px 14px; flex-wrap: wrap; padding: 8px 16px; font-size: 12.5px; color: var(--text-2); text-align: center; background: var(--bg-2); border-bottom: 1px solid var(--line); }
@@ -405,7 +405,7 @@ img.avatar { display: block; }
 /* ---------- Bull explains story ---------- */
 .story-back { background: rgba(0, 0, 0, .62); }
 .story {
-  position: relative; overflow: hidden; width: min(400px, 100%); min-height: min(600px, 88vh);
+  position: relative; overflow: hidden; width: min(400px, 100%); min-height: min(600px, 88vh); min-height: min(600px, 88dvh); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px);
   display: flex; flex-direction: column; padding: 18px; border-radius: 30px; color: #f5f6f8;
   background: linear-gradient(170deg, rgba(16, 18, 24, .94), rgba(2, 3, 5, .96));
   border: 1px solid rgba(255, 255, 255, .14);
@@ -433,11 +433,134 @@ img.avatar { display: block; }
 .story-ctrl { display: flex; gap: 8px; margin-top: 12px; justify-content: center; flex-wrap: wrap; }
 .story-ctrl .btn { background: rgba(255, 255, 255, .08); }
 @media (prefers-reduced-motion: reduce) { .xcol::before, .story-glow { animation: none; } }
-.story-video { display: block; width: 100%; max-height: 72vh; aspect-ratio: 4 / 5; object-fit: contain; background: #000; border-radius: 20px; }
+.story-video { display: block; width: 100%; max-height: 72vh; max-height: 72dvh; aspect-ratio: 4 / 5; object-fit: contain; background: #000; border-radius: 20px; }
 .btn.setup { margin-top: 10px; }
-.story.ticket { padding: 20px; display: grid; gap: 10px; max-height: 92vh; overflow-y: auto; }
+.story.ticket { padding: 20px; display: grid; gap: 10px; max-height: 92vh; max-height: 92dvh; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .ticket h3 { display: flex; align-items: center; gap: 8px; }
-.ticket .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 12px; }
+.ticket .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: 12px; }
+.ticket .fields label { display: grid; gap: 4px; min-width: 0; }
 .ticket .fields .input { width: 100%; }
-.ticket pre { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; white-space: pre-wrap; }
+.ticket pre { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .warnline { color: #ffc46b; font-size: 13px; }
+
+/* =====================================================================
+   Mobile hardening. Nothing should push the page wider than the screen.
+   ===================================================================== */
+img, video, canvas, svg { max-width: 100%; }
+.stack > *, .grid > *, .cols > *, .row > *, .row-between > *, .card, .hero, .main, .wrap, .xbody, .xcol, .xlist, .x > * { min-width: 0; }
+h1, h2, h3 { overflow-wrap: anywhere; }
+.stats3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.stats3 .statvalue { font-size: 22px; }
+.flag-i { display: none; }
+.callcell { min-width: 150px; }
+.table.t-sm { min-width: 380px; }
+.asset-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.xsource { flex: none; }
+.modal-back > .modal, .modal-back > .story { margin: auto; }
+.modal-back { overflow-y: auto; overscroll-behavior: contain; }
+
+/* notch and home-indicator safe areas (needs viewport-fit=cover) */
+.announce { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+.dockwrap { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+.wrap { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+.foot { margin-bottom: max(16px, env(safe-area-inset-bottom)); }
+
+/* touch devices: comfortable targets, and 16px inputs so iOS never zooms on focus */
+@media (pointer: coarse) {
+  .btn, .chip, .seg button, .tab, .xchip, .xfilters select { min-height: 40px; }
+  .btn-sm { min-height: 36px; }
+  .input, .xfilters select { min-height: 42px; }
+  .xfollow { min-height: 36px; }
+}
+@media (max-width: 760px) {
+  .input, select.input, .palette input, .link-form input, .xsearch input, .xfilters select, .ticket .input { font-size: 16px; }
+  select.input, .input { max-width: 100%; }
+
+  /* header */
+  .announce { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); font-size: 12px; }
+  .dockwrap { padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+  .dock-top { min-width: 0; gap: 8px; }
+  .brand { min-width: 0; flex: 0 1 auto; padding: 0 4px 0 2px; }
+  .brand span { white-space: nowrap; }
+  .topbar-r { flex: none; }
+  .tabs { scroll-snap-type: x proximity; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .tab { scroll-snap-align: center; padding: 9px 12px; }
+
+  /* page */
+  .wrap { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); padding-top: 16px; }
+  .card { padding: 14px; border-radius: 20px; }
+  .hero { padding: 18px; border-radius: 24px; }
+  .hero h1 { max-width: none; }
+  .hero-actions .btn { flex: 1 1 140px; }
+  .statvalue { font-size: 22px; overflow-wrap: anywhere; }
+  .stats3 .statvalue { font-size: 18px; }
+  .sub { margin-bottom: 16px; }
+  .row-between { gap: 8px; }
+  .filters { gap: 8px; }
+  .filters .input { flex: 1 1 100% !important; }
+  .link-form { display: grid; }
+  .link-form input { width: 100%; }
+
+  /* markets ticker strip becomes a tidy 2-up grid */
+  .tickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; gap: 8px; }
+  .tickers > .tick { flex: none; }
+  .tick { min-width: 0; padding: 10px 12px; border-radius: 18px; }
+  .tick .mono { font-size: 15px !important; overflow-wrap: anywhere; }
+
+  /* tables: fit the screen instead of scrolling */
+  .table, .table.t-sm { min-width: 0; }
+  .table th, .table td { padding: 10px 7px; font-size: 13px; }
+  .table th { font-size: 11.5px; white-space: normal; line-height: 1.2; vertical-align: bottom; }
+  .table th:first-child, .table td:first-child { padding-left: 10px; }
+  .table th:last-child, .table td:last-child { padding-right: 10px; }
+  .table td .trader { gap: 8px; max-width: 36vw; }
+  .table td .trader .avatar { width: 30px; height: 30px; }
+  .table td .small { font-size: 11px; }
+  .table .asset-name { max-width: 24vw; }
+  .callcell { min-width: 0; }
+  .callcell .small { white-space: normal; }
+  .table .flag { padding: 2px 6px; margin: 0 0 0 6px !important; }
+  .flag-i { display: inline; }
+  .flag-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* feed posts */
+  .xhead { font-size: 14px; }
+  .xtext, .xmore { font-size: 15px; }
+  .xactions { margin-left: -6px; }
+  .xfilters, .xlegend, .xstatus, .xtop h1 { padding-left: 12px; padding-right: 12px; }
+  .xmedia.n1 img { max-height: 60dvh; }
+  .xcard .event { padding: 10px 12px; }
+  .xexplain { overflow-wrap: anywhere; }
+
+  /* overlays: always inside the screen, always reachable */
+  .modal-back { padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  .modal { padding: 20px; border-radius: 24px; }
+  .palette { margin-top: 6dvh; border-radius: 22px; }
+  .story { padding: 14px; border-radius: 26px; }
+  .story-stage { min-height: 220px; }
+  .story-scene h3 { font-size: 22px; }
+  .story-verdict { font-size: 44px; }
+  .story-video { max-height: 56dvh; }
+  .ticket .fields { gap: 6px; }
+  .toasts { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); width: auto; bottom: max(12px, env(safe-area-inset-bottom)); }
+
+  /* footer */
+  .foot { margin-left: max(8px, env(safe-area-inset-left)); margin-right: max(8px, env(safe-area-inset-right)); }
+  .foot-base { justify-content: flex-start; }
+}
+@media (max-width: 380px) {
+  .brand img { width: 30px; height: 30px; }
+  .brand { font-size: 13px; letter-spacing: .04em; gap: 7px; }
+  .wrap { padding-left: 10px; padding-right: 10px; }
+  .table th, .table td { padding: 9px 5px; font-size: 12.5px; }
+  .xactions { margin-left: -4px; }
+  .foot-cols { grid-template-columns: minmax(0, 1fr); }
+  .foot-in { padding: 22px 16px 16px; }
+}
+@media (max-height: 640px) and (max-width: 760px) {
+  .story-stage { min-height: 170px; padding: 6px 0; }
+  .story-scene { gap: 6px; }
+  .story-avatar .avatar { width: 68px; height: 68px; }
+  .story-coin .assetlogo { width: 64px; height: 64px; }
+  .story-verdict { font-size: 36px; }
+}
