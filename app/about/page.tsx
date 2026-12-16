@@ -22,7 +22,7 @@ export default function AboutPage() {
       </section>
       <section className="card" id="source">
         <h2>Source code</h2>
-        <p>BULLPRINT is open source. Read the code, report an issue or run your own copy at <a href="https://github.com/Precido2/BULLPRINT" target="_blank" rel="noopener noreferrer">github.com/Precido2/BULLPRINT</a>. For a tour of the app, see the <Link href="/docs">docs</Link>.</p>
+        <p>BULLPRINT is open source. Read the code, report an issue or run your own copy at <a href="https://github.com/Precido2/BULLPRINT" target="_blank" rel="noopener noreferrer">github.com/Precido2/BULLPRINT</a>. For a tour of the app, see the <Link href="/docs">docs</Link>, or build on the data with the <Link href="/developers">public API</Link>.</p>
       </section>
       <section className="card" id="risk">
         <h2>Risk notice</h2>

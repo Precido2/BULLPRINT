@@ -659,3 +659,14 @@ html[data-theme="light"] .xfollow.on { background: none; color: var(--x-text); b
 html[data-theme="light"] .xshow { color: var(--x-blue); }
 /* the Bull explainer and trade ticket stay dark in both themes */
 html[data-theme="light"] .story { --text: #f5f6f8; --text-2: #c9ced6; --muted: #9aa3ad; --bg-2: rgba(0, 0, 0, .4); --panel: rgba(255,255,255,.07); --panel-2: rgba(255,255,255,.1); --panel-3: rgba(255,255,255,.14); --line: rgba(255,255,255,.12); --line-2: rgba(255,255,255,.22); --lime: #c6ff3d; --lime-ink: #0b1000; --long: #4ff0a0; --short: #ff7d93; --solid: #1b1b1f; --glass: linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,.045)); --rim: inset 0 1px 0 rgba(255,255,255,.28); color: #f5f6f8; }
+
+/* ---------- developers / API ---------- */
+.codeblock { margin: 10px 0; padding: 14px 16px; border-radius: 16px; background: var(--inset-bg); border: 1px solid var(--line); color: var(--text-2); font: 12.5px/1.55 var(--mono); overflow-x: auto; white-space: pre; max-width: 100%; }
+.endpoint { padding: 16px 0; border-top: 1px solid var(--line); }
+.endpoint:first-of-type { border-top: 0; padding-top: 4px; }
+.endpoint h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 6px; font-size: 15.5px; }
+.apitest { display: grid; gap: 10px; }
+.apitest-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.apitest-row .input { flex: 1 1 220px; font-family: var(--mono); font-size: 13px; }
+.apitest-meta { margin: 0; }
+.apitest-out { max-height: 380px; overflow: auto; margin: 0; }

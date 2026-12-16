@@ -64,7 +64,7 @@ Want the technical walkthrough? See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.m
 | `/following` | Your traders, watchlist and Telegram linking |
 | `/achievements` | Level, missions, achievements and challenges |
 | `/settings` | Alert pause and data-source status |
-| `/docs`, `/about` | How to use BULLPRINT, data sources, privacy and risk notice |
+| `/docs`, `/developers`, `/about` | How to use BULLPRINT, the public API reference, data sources, privacy and risk notice |
 
 ## Telegram bot
 
@@ -79,6 +79,26 @@ Want the technical walkthrough? See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.m
 | `/link` | One-time code that connects your browser. Expires in 10 minutes |
 | `/mute`, `/unmute` | Pause or resume alerts |
 | `/help` | Command list |
+
+## Public API
+
+BULLPRINT exposes a free, read-only JSON API. No key, no sign-up, CORS enabled.
+
+```bash
+curl "https://bullprint-ashy.vercel.app/api/v1/feed?limit=5&direction=long"
+```
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/v1/feed` | Latest trader calls with market move since entry. Filter by `direction`, `type`, `trader`, `asset`, `after`. |
+| `GET /api/v1/traders` | Most active traders this week, or search with `q`. Includes 30-day stats. |
+| `GET /api/v1/traders/{id}` | One trader with 1D, 7D and 30D stats and recent calls. |
+| `GET /api/v1/leaderboard` | Rankings by `win_rate`, `median_return` or `avg_return` over 7D or 30D. |
+| `GET /api/v1/markets` | Hyperliquid perpetuals: price, 24h change, funding, open interest, volume. |
+| `GET /api/v1/markets/{symbol}` | One market plus 7-day trader positioning. |
+| `GET /api/v1/positioning` | Assets tracked traders opened long or short most this week. |
+
+Limit: 60 requests per minute per client, with `X-RateLimit-*` headers. Full reference and a live request tester are at [`/developers`](https://bullprint-ashy.vercel.app/developers).
 
 ## Levels
 

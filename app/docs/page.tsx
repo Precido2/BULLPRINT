@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Docs · BULLPRINT", description: "Ho
 const REPO = "https://github.com/Precido2/BULLPRINT";
 const SECTIONS = [
   ["start", "Getting started"], ["feed", "Live feed"], ["traders", "Traders and leaderboard"], ["markets", "Markets"], ["signals", "Signals"],
-  ["telegram", "Telegram alerts"], ["xp", "XP and achievements"], ["reading", "Reading the numbers"], ["data", "Data and privacy"], ["build", "Run it yourself"],
+  ["telegram", "Telegram alerts"], ["xp", "XP and achievements"], ["reading", "Reading the numbers"], ["data", "Data and privacy"], ["api", "API"], ["build", "Run it yourself"],
 ] as const;
 
 export default function DocsPage() {
@@ -90,6 +90,11 @@ export default function DocsPage() {
         <section className="card" id="data">
           <h2>Data and privacy</h2>
           <p>Trader calls, statistics and open positions come from Centaur. Prices, funding and volume come from Hyperliquid. They are separate datasets, so market prices never verify a trader&apos;s position or profit. Read <Link href="/about#privacy">what we store</Link> and the <Link href="/about#risk">risk notice</Link>. Nothing here is financial advice.</p>
+        </section>
+
+        <section className="card" id="api">
+          <h2>API</h2>
+          <p>BULLPRINT has a free, read-only JSON API for trader calls, trader stats, the leaderboard, markets and positioning. No key is needed. See the <Link href="/developers">developer docs</Link> for endpoints and a live request tester.</p>
         </section>
 
         <section className="card" id="build">
