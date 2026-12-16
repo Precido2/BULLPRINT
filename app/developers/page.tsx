@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import ApiTester from "@/components/ApiTester";
+import RuleBuilder from "@/components/RuleBuilder";
 
 export const metadata: Metadata = { title: "Developers · BULLPRINT", description: "Free public read-only API: trader calls, trader stats, leaderboard, markets and positioning as JSON." };
 
@@ -49,11 +50,18 @@ export default function DevelopersPage() {
   return (
     <div className="docs">
       <nav className="docs-nav glass" aria-label="Developer sections">
-        <a href="#start">Quick start</a><a href="#try">Try it</a><a href="#endpoints">Endpoints</a><a href="#format">Responses</a><a href="#limits">Limits</a><a href="#terms">Terms</a>
+        <a href="#rules">Alert rules</a><a href="#start">Quick start</a><a href="#try">Try it</a><a href="#endpoints">Endpoints</a><a href="#format">Responses</a><a href="#limits">Limits</a><a href="#terms">Terms</a>
       </nav>
       <div className="docs-body">
         <h1>BULLPRINT API</h1>
         <p className="sub">A free, read-only JSON API for the same trader calls, stats, leaderboard and market data you see in the app. No key and no sign-up.</p>
+
+        <section className="card" id="rules">
+          <h2>Smart alert rules, no code</h2>
+          <p>Pick what you care about, press the button, then press Start in Telegram. Send <code>/rules</code> to the bot to see or remove your rules.</p>
+          <RuleBuilder bot={process.env.TELEGRAM_BOT_USERNAME} />
+          <p className="small muted">A rule for a specific trader replaces your ordinary follow alerts for that trader. Alerts only; no trades are placed.</p>
+        </section>
 
         <section className="card" id="start">
           <h2>Quick start</h2>

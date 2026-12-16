@@ -1,6 +1,7 @@
 // Telegram command handling. Follow state lives in `follows` keyed by "tg:<chatId>",
 // the same key the web dashboard uses after linking, so the bot and dashboard stay in sync.
 import { db } from "./supabase";
+import { parseRule } from "./rules";
 import { fetchOpenPositions, fetchTraderStats } from "./centaur";
 import { answerCallback, sendTelegram } from "./telegram";
 import { cleanQuery, fmtPct, fmtPrice, escapeHtml } from "./text";
@@ -19,6 +20,7 @@ const HELP = [
   "/unfollow &lt;name or handle&gt; · stop alerts",
   "/following · who you follow",
   "/positions · open positions of who you follow",
+  "/rules · your smart alert rules",
   "/link · code to connect this chat to the dashboard",
   "/mute · pause alerts   /unmute · resume",
   "/help · this list",
@@ -51,6 +53,8 @@ export async function handleMessage(msg: Msg) {
       return onFollowing(chatId);
     case "/positions":
       return onPositions(chatId);
+    case "/rules":
+      return onRules(chatId);
     case "/link":
       return onLink(chatId);
     case "/mute":
@@ -68,6 +72,10 @@ export async function handleCallback(cb: Cb) {
   const [action, id] = cb.data.split(":");
   const traderId = Number(id);
   if (!Number.isInteger(traderId)) return answerCallback(cb.id, "Unknown trader");
+  if (action === "x") {
+    await db().from("alert_rules").delete().eq("chat_id", chatId).eq("id", traderId);
+    return answerCallback(cb.id, "Rule removed");
+  }
   if (action === "f") {
     await addFollow(`tg:${chatId}`, traderId);
     return answerCallback(cb.id, "Following. Alerts are on.");
@@ -80,6 +88,7 @@ export async function handleCallback(cb: Cb) {
 }
 
 async function onStart(chatId: number, arg: string) {
+  if (arg.startsWith("r_")) return onNewRule(chatId, arg);
   // Deep link from the dashboard: /start w_<hex> moves web follows onto this chat.
   if (arg.startsWith("w_")) {
     const webKey = `web:${arg.slice(2).replace(/[^a-f0-9]/gi, "")}`;
@@ -96,6 +105,35 @@ async function onStart(chatId: number, arg: string) {
     return;
   }
   return sendTelegram(chatId, `Welcome to BULLPRINT. Follow Centaur traders and get a Telegram alert the moment they open a position, with entry price, their track record and a link to the source post.\n\n${HELP}`);
+}
+
+async function onNewRule(chatId: number, payload: string) {
+  const rule = parseRule(payload);
+  if (!rule) return sendTelegram(chatId, "That rule link isn't valid. Build it again on the website.");
+  const sb = db();
+  const { count } = await sb.from("alert_rules").select("id", { count: "exact", head: true }).eq("chat_id", chatId);
+  if ((count ?? 0) >= 20) return sendTelegram(chatId, "You have 20 rules, the maximum. Remove one with /rules.");
+  const { error } = await sb.from("alert_rules").upsert({ chat_id: chatId, ...rule }, { onConflict: "chat_id,trader_id,asset,direction" });
+  if (error) return sendTelegram(chatId, "Couldn't save the rule. Please try again later.");
+  return onRules(chatId);
+}
+
+async function onRules(chatId: number) {
+  const sb = db();
+  const { data, error } = await sb.from("alert_rules").select("*").eq("chat_id", chatId).order("id");
+  if (error) return sendTelegram(chatId, "Rules aren't available right now.");
+  if (!data?.length) return sendTelegram(chatId, `No rules yet. Make one at ${escapeHtml(SITE())}/developers#rules`);
+  const { data: names } = await sb.from("traders").select("id, name").in("id", data.map((r) => r.trader_id));
+  const byId = new Map((names ?? []).map((t) => [Number(t.id), t.name as string]));
+  const lines = data.map((r, i) => {
+    const who = Number(r.trader_id) ? byId.get(Number(r.trader_id)) ?? `Trader ${r.trader_id}` : "any trader";
+    const dir = r.direction === "l" ? "long" : r.direction === "s" ? "short" : "long or short";
+    const what = r.asset === "ANY" ? "any asset" : `$${r.asset}`;
+    return `${i + 1}. When <b>${escapeHtml(who)}</b> opens ${dir} on ${escapeHtml(what)}${r.min_win_rate ? `, if 30D win rate is ${r.min_win_rate}% or more` : ""}`;
+  });
+  return sendTelegram(chatId, ["✅ <b>Your alert rules</b>", ...lines].join("\n"), {
+    inline_keyboard: data.map((r, i) => [{ text: `Remove rule ${i + 1}`, callback_data: `x:${r.id}` }]),
+  });
 }
 
 async function findTrader(q: string): Promise<{ id: number; name: string; slug: string | null } | null> {

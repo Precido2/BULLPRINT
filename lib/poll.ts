@@ -2,6 +2,7 @@
 // and sends Telegram alerts for NEW position opens. Idempotent: the sent_alerts
 // primary key (chat_id, event_id) makes duplicate sends impossible, even if two runs overlap.
 import { db } from "./supabase";
+import { loadRules, ruleMatches } from "./rules";
 import { alertText } from "./alerts";
 import { fetchFeed, fetchTraderStats, type FeedGroup, type TraderStat } from "./centaur";
 import { sendTelegram } from "./telegram";
@@ -60,9 +61,10 @@ async function alertNewOpens(groups: FeedGroup[]): Promise<number> {
     .in("trader_id", traderIds)
     .like("follower_key", "tg:%");
   if (fErr) throw new Error(`follows read: ${fErr.message}`);
-  if (!follows?.length) return 0;
+  const rules = await loadRules();
+  if (!follows?.length && !rules.length) return 0;
 
-  const chatIds = [...new Set(follows.map((f) => Number(String(f.follower_key).slice(3))))];
+  const chatIds = [...new Set([...(follows ?? []).map((f) => Number(String(f.follower_key).slice(3))), ...rules.map((r) => r.chat_id)])];
   const { data: links } = await sb.from("telegram_links").select("chat_id, muted").in("chat_id", chatIds);
   const unmuted = new Set((links ?? []).filter((l) => !l.muted).map((l) => Number(l.chat_id)));
 
@@ -77,10 +79,13 @@ async function alertNewOpens(groups: FeedGroup[]): Promise<number> {
   let sent = 0;
 
   for (const { g, e } of pairs) {
-    const targets = follows
+    // A rule naming this trader replaces plain follow alerts for that chat.
+    const followers = (follows ?? [])
       .filter((f) => f.trader_id === e.traderId)
       .map((f) => Number(String(f.follower_key).slice(3)))
-      .filter((c) => unmuted.has(c));
+      .filter((c) => !rules.some((r) => r.chat_id === c && r.trader_id === e.traderId));
+    const matched = rules.filter((r) => ruleMatches(r, e, stats.get(e.traderId))).map((r) => r.chat_id);
+    const targets = [...new Set([...followers, ...matched])].filter((c) => unmuted.has(c));
 
     for (const chat of targets) {
       // Claim the alert first. If the row already exists, someone else sent it.
@@ -93,7 +98,7 @@ async function alertNewOpens(groups: FeedGroup[]): Promise<number> {
 
       try {
         await sendTelegram(chat, alertText(g, e, stats.get(e.traderId), markets ? marketContext([g], markets)[e.id] : undefined), {
-          inline_keyboard: [[{ text: "Unfollow", callback_data: `u:${e.traderId}` }]],
+          inline_keyboard: [[followers.includes(chat) ? { text: "Unfollow", callback_data: `u:${e.traderId}` } : { text: "Remove this rule", callback_data: `x:${rules.find((r) => r.chat_id === chat && ruleMatches(r, e, stats.get(e.traderId)))?.id ?? 0}` }]],
         });
         sent++;
       } catch {

@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Docs · BULLPRINT", description: "Ho
 const REPO = "https://github.com/Precido2/BULLPRINT";
 const SECTIONS = [
   ["start", "Getting started"], ["feed", "Live feed"], ["traders", "Traders and leaderboard"], ["markets", "Markets"], ["signals", "Signals"],
-  ["telegram", "Telegram alerts"], ["xp", "XP and achievements"], ["reading", "Reading the numbers"], ["data", "Data and privacy"], ["api", "API"], ["build", "Run it yourself"],
+  ["telegram", "Telegram alerts"], ["rules", "Alert rules"], ["xp", "XP and achievements"], ["reading", "Reading the numbers"], ["data", "Data and privacy"], ["api", "API"], ["build", "Run it yourself"],
 ] as const;
 
 export default function DocsPage() {
@@ -70,6 +70,11 @@ export default function DocsPage() {
             <tr><td><code>/link</code></td><td>Get a code to link this chat to the website.</td></tr>
             <tr><td><code>/mute</code> <code>/unmute</code></td><td>Pause or resume alerts.</td></tr>
           </tbody></table></div>
+        </section>
+
+        <section className="card" id="rules">
+          <h2>Smart alert rules</h2>
+          <p>Get a message only when a trade matches your conditions: trader, asset, direction and minimum 30-day win rate. <Link href="/developers#rules">Build a rule</Link>, no code needed.</p>
         </section>
 
         <section className="card" id="xp">

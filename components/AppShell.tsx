@@ -9,6 +9,7 @@ import { LiveStatus } from "./LivePrices";
 import { useGame } from "./GameProvider";
 import SiteFooter from "./SiteFooter";
 import ThemeToggle from "./ThemeToggle";
+import Globe from "./Globe";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: "dashboard" },
@@ -95,6 +96,7 @@ export default function AppShell({ children, bot }: { children: ReactNode; bot?:
 
   return (
     <div className="shell">
+      <Globe />
       <div className="announce">
         <span><span className="hide-phone">Trader calls from Centaur, market prices from Hyperliquid. </span>Not financial advice.</span>
         <Link href="/about#risk">Read the risk notice</Link>
