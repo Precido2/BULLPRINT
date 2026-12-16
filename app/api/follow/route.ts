@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/supabase";
 import { newWebKey, readFollowerKey, setFollowerKey } from "@/lib/identity";
+import { recordEvents } from "@/lib/progress";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,16 @@ export async function POST(req: Request) {
     await sb.from("follows").delete().eq("follower_key", key).eq("trader_id", traderId);
   }
 
-  const res = NextResponse.json({ ok: true, following: action === "follow" });
+  // Engagement XP is decoration: it must never make a follow fail.
+  let extra: Record<string, unknown> = {};
+  if (action === "follow") {
+    try {
+      extra = await recordEvents(key, [{ kind: "follow", ref: String(traderId) }]);
+    } catch (err) {
+      console.error("follow xp failed", err instanceof Error ? err.message : err);
+    }
+  }
+  const res = NextResponse.json({ ok: true, following: action === "follow", ...extra });
   if (!existing) setFollowerKey(res, key);
   return res;
 }

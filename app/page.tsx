@@ -1,141 +1,121 @@
 import Link from "next/link";
-import { db } from "@/lib/supabase";
-import { readFollowerKey } from "@/lib/identity";
-import { toPlainText, fmtPrice } from "@/lib/text";
-import Avatar from "@/components/Avatar";
-import { computePulse, timeAgo } from "@/lib/pulse";
-import type { FeedGroup } from "@/lib/centaur";
+import { buildDashboard } from "@/lib/trader-intelligence";
+import { getMarketStatus } from "@/lib/market-data";
+import { loadFeed, followedSet, readFollowerKey } from "@/lib/feed";
+import { fmtCompactUsd, fmtPct } from "@/lib/text";
+import { Reveal, SourceStamp, AssetLogo } from "@/components/ui";
+import { Count, Pct } from "@/components/Stats";
+import { DonutGauge, SplitBar } from "@/components/charts";
+import Tickers from "@/components/Tickers";
+import CallCard from "@/components/CallCard";
+import { XpPanel, MissionsCard } from "@/components/GamePanels";
 
 export const dynamic = "force-dynamic";
 
-export default async function FeedPage({ searchParams }: { searchParams: { mine?: string } }) {
+export default async function Dashboard() {
   const key = readFollowerKey();
-  let followed = new Set<number>();
-  try {
-    if (key) {
-      const { data } = await db().from("follows").select("trader_id").eq("follower_key", key);
-      followed = new Set((data ?? []).map((r) => Number(r.trader_id)));
-    }
-  } catch {
-    // Following state is optional on the feed; fall through with an empty set.
-  }
-  const mine = searchParams.mine === "1" && followed.size > 0;
-
-  let groups: FeedGroup[] = [];
-  let pulseGroups: FeedGroup[] = [];
-  let error: string | null = null;
-  try {
-    const sb = db();
-    let q = sb.from("feed_groups").select("payload").order("written_at", { ascending: false }).limit(60);
-    if (mine) q = q.in("trader_id", [...followed]);
-    const { data, error: qErr } = await q;
-    if (qErr) throw qErr;
-    groups = (data ?? []).map((r) => r.payload as FeedGroup);
-
-    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-    const { data: day } = await sb.from("feed_groups").select("payload").gte("written_at", since).limit(800);
-    pulseGroups = (day ?? []).map((r) => r.payload as FeedGroup);
-  } catch (err) {
-    console.error("feed load failed:", err instanceof Error ? err.message : err);
-    error = "The live feed is unavailable right now. Please refresh in a minute.";
-  }
-
-  const pulse = computePulse(pulseGroups, followed.size ? followed : undefined);
-  const pulseLabel = followed.size ? "Following Pulse · last 24h" : "Crowd Pulse · last 24h";
+  const [dashR, mkt, feedR, followed] = await Promise.allSettled([buildDashboard(), getMarketStatus(), loadFeed({ limit: 5 }), followedSet(key)]);
+  const d = dashR.status === "fulfilled" ? dashR.value : null;
+  const m = mkt.status === "fulfilled" ? mkt.value : null;
+  const feed = feedR.status === "fulfilled" ? feedR.value : [];
+  const follow = followed.status === "fulfilled" ? followed.value : new Set<number>();
+  const seeds = m ? [m.btc, m.eth, m.sol, m.hype].filter((x): x is NonNullable<typeof x> => !!x).map((x) => ({ coin: x.coin, mark: x.markPx, change24hPct: x.change24hPct })) : [];
 
   return (
-    <>
-      <h1>Live calls</h1>
-      <p className="sub">Every position Centaur sees from public trader channels, with the source post and a link to it.</p>
-
-      <div className="calls" style={{ marginBottom: 14 }}>
-        <Link className={`btn ${!mine ? "btn-solid" : "btn-ghost"}`} href="/">All traders</Link>
-        <Link className={`btn ${mine ? "btn-solid" : "btn-ghost"}`} href="/?mine=1" aria-disabled={!followed.size}>
-          Following {followed.size ? `(${followed.size})` : ""}
-        </Link>
-      </div>
-
-      <div className="cols">
-        <section>
-          {error && <div className="state error">{error}</div>}
-          {!error && groups.length === 0 && (
-            <div className="state">{mine ? "None of the traders you follow have posted calls in the last 7 days." : "No calls in the feed yet. Check back shortly."}</div>
-          )}
-          <div className="grid">
-            {groups.map((g) => (
-              <CallCard key={g.id} g={g} following={followed.has(g.trader.id)} />
-            ))}
+    <div className="stack">
+      <Reveal className="hero">
+        <div className="row-between" style={{ alignItems: "flex-start", gap: 22 }}>
+          <div style={{ flex: "1 1 320px" }}>
+            <div className="pill lime" style={{ marginBottom: 10 }}>BULLPRINT 2.0</div>
+            <h1>Welcome back. Here&apos;s what traders are doing.</h1>
+            <p className="sub" style={{ marginBottom: 0 }}>Public trader calls from Centaur, set against live Hyperliquid market data. Explore, follow, and learn how to read the signal.</p>
           </div>
-        </section>
+          <div style={{ flex: "1 1 280px", maxWidth: 380 }} className="card flat"><h2>Your progress</h2><XpPanel /></div>
+        </div>
+      </Reveal>
 
-        <aside>
-          <div className="card">
-            <h2>{pulseLabel}</h2>
-            {pulse.length === 0 && <p className="muted small">No new positions in the last 24 hours{followed.size ? " from traders you follow" : ""}.</p>}
-            {pulse.map((row) => {
-              const longPct = row.total ? (row.long / row.total) * 100 : 0;
-              return (
-                <div className="pulse-row" key={row.assetId}>
-                  <span className="asset">${row.symbol}</span>
-                  <div>
-                    <div className="bar" aria-label={`${row.long} long, ${row.short} short`}>
-                      <span className="l" style={{ width: `${longPct}%` }} />
-                      <span className="s" style={{ width: `${100 - longPct}%` }} />
-                    </div>
-                    <div className="small muted">
-                      <span className="pos">{row.long} long</span> · <span className="neg">{row.short} short</span>
-                    </div>
-                  </div>
+      <Reveal delay={0.05}>
+        <div className="row-between" style={{ marginBottom: 10 }}>
+          <h2 style={{ margin: 0 }}>Market overview</h2>
+          <div className="row">
+            {m && m.state !== "offline" && <span className="small muted">{m.markets} perp markets · OI {fmtCompactUsd(m.totalOpenInterestUsd)} · 24h vol {fmtCompactUsd(m.totalVolumeUsd)}</span>}
+            <SourceStamp source="Hyperliquid metaAndAssetCtxs" at={m?.fetchedAt ?? null} stale={m?.state === "delayed"} />
+          </div>
+        </div>
+        <Tickers seeds={seeds} />
+      </Reveal>
+
+      {!d ? (
+        <div className="state error">The intelligence data is temporarily unavailable. Please refresh in a minute.</div>
+      ) : (
+        <>
+          <Reveal delay={0.1} className="grid g4">
+            <div className="card"><div className="statlabel">Traders in feed</div><div className="statvalue"><Count value={d.counts.traders} /></div><div className="statnote">All traders seen by BULLPRINT</div></div>
+            <div className="card"><div className="statlabel">Active · 24h</div><div className="statvalue"><Count value={d.counts.active24h} /></div><div className="statnote">{d.counts.calls24h} posts with trade calls</div></div>
+            <div className="card"><div className="statlabel">New positions · 24h</div><div className="statvalue"><Count value={d.counts.opens24h} /></div><div className="statnote"><span className="pos">{d.pulse24h.long} long</span> · <span className="neg">{d.pulse24h.short} short</span></div></div>
+            <div className="card"><div className="statlabel">Assets tracked</div><div className="statvalue"><Count value={d.counts.assets} /></div><div className="statnote">Distinct assets in the feed</div></div>
+            <div className="card hot">
+              <div className="statlabel">Most called asset · 7d</div>
+              {d.mostCrowded ? (<Link href={`/markets/${encodeURIComponent(d.mostCrowded.symbol)}?from=crowded`} className="row" style={{ marginTop: 6 }}><AssetLogo symbol={d.mostCrowded.symbol} url={d.mostCrowded.logoUrl} large /><div><div className="statvalue" style={{ marginTop: 0 }}>${d.mostCrowded.symbol}</div><div className="statnote" style={{ marginTop: 2 }}>{d.mostCrowded.traders} traders · {d.mostCrowded.long} long / {d.mostCrowded.short} short</div></div></Link>) : <div className="muted" style={{ marginTop: 8 }}>No calls this week</div>}
+            </div>
+            <div className="card"><div className="statlabel">Most active traders · 7d</div><div className="stack" style={{ gap: 6, marginTop: 8 }}>{d.mostActive.length ? d.mostActive.map((t) => <Link key={t.trader.id} href={`/traders/${t.trader.id}`} className="row-between"><span className="name">{t.trader.name}</span><span className="small muted num">{t.groups} posts</span></Link>) : <span className="muted">No data</span>}</div></div>
+            <div className="card"><div className="statlabel">Avg 30D return</div><div className="statvalue">{d.avgPerf?.value != null ? <span className={d.avgPerf.value >= 0 ? "pos" : "neg"}><Pct value={d.avgPerf.value} /></span> : "n/a"}</div><div className="statnote">{d.avgPerf ? `Mean of ${d.avgPerf.sample} traders' averages (≥3 scored positions each)` : "Centaur stats unavailable"}</div></div>
+            <div className="card"><div className="statlabel">Open book · long vs short</div>{d.openBook ? (<><div className="statvalue"><span className="pos">{Math.round((d.openBook.long / Math.max(d.openBook.long + d.openBook.short, 1)) * 100)}%</span> <span className="muted" style={{ fontSize: 15 }}>long</span></div><SplitBar long={d.openBook.long} short={d.openBook.short} /><div className="statnote">{d.openBook.long} long · {d.openBook.short} short across the {d.openBook.assets} most-called assets</div></>) : <div className="statvalue">n/a</div>}</div>
+          </Reveal>
+
+          <div className="cols">
+            <Reveal delay={0.15} className="stack">
+              <div className="card">
+                <div className="card-head"><h2 style={{ margin: 0 }}>Latest calls</h2><Link href="/feed" className="srclink small">Open live feed →</Link></div>
+                <div className="stack" style={{ marginTop: 12 }}>
+                  {feed.length === 0 && <div className="state">No calls in the feed yet.</div>}
+                  {feed.map((g) => <CallCard key={g.id} g={g} following={follow.has(g.trader.id)} compact />)}
                 </div>
-              );
-            })}
+              </div>
+            </Reveal>
+
+            <Reveal delay={0.2} className="stack">
+              <div className="card">
+                <div className="card-head"><h2 style={{ margin: 0 }}>Market pulse</h2><Link href="/markets" className="srclink small">Markets →</Link></div>
+                {d.openBook ? (
+                  <>
+                    <div className="row" style={{ justifyContent: "center", margin: "14px 0" }}><DonutGauge long={d.openBook.long} short={d.openBook.short} label="long" /></div>
+                    <div className="small muted" style={{ textAlign: "center" }}>{d.openBook.long + d.openBook.short} open Centaur positions · {d.openBook.holders} trader-asset holders</div>
+                  </>
+                ) : <div className="state" style={{ margin: "12px 0" }}>Open-position data is unavailable right now.</div>}
+                <hr className="divider" />
+                <div className="stack" style={{ gap: 12 }}>
+                  {d.crowd7d.slice(0, 6).map((c) => {
+                    const b = d.openBooks.get(c.assetId);
+                    const l = b ? b.long : c.long, s = b ? b.short : c.short;
+                    return (
+                      <Link key={c.assetId} href={`/markets/${encodeURIComponent(c.symbol)}`} style={{ display: "grid", gap: 5 }}>
+                        <div className="row-between"><span className="row" style={{ gap: 8 }}><AssetLogo symbol={c.symbol} url={c.logoUrl} /><b className="asset">${c.symbol}</b></span><span className="small muted num"><span className="pos">{l}L</span> · <span className="neg">{s}S</span>{b ? " open" : " calls"}</span></div>
+                        <SplitBar long={l} short={s} />
+                      </Link>
+                    );
+                  })}
+                </div>
+                <div style={{ marginTop: 12 }}><SourceStamp source={d.openBook ? "Centaur open positions" : "BULLPRINT feed"} at={d.openBook?.fetchedAt ?? d.generatedAt} stale={d.openBook?.stale} /></div>
+                <p className="small muted" style={{ marginBottom: 0 }}>Positioning describes what tracked traders hold. It does not predict price.</p>
+              </div>
+
+              {d.trending && d.trending.rows.length > 0 && (
+                <div className="card">
+                  <h2>Positioning shifts · 7d</h2>
+                  <div className="stack" style={{ gap: 9 }}>
+                    {d.trending.rows.slice(0, 6).map((r) => (
+                      <div key={`${r.assetId}-${r.direction}`} className="row-between"><span className="row" style={{ gap: 8 }}><b className="asset">${r.symbol}</b><span className={`pill ${r.direction}`}>{r.direction.toUpperCase()}</span></span><span className="small mono"><span className={r.delta >= 0 ? "pos" : "neg"}>{r.delta >= 0 ? "+" : ""}{r.delta}</span> <span className="muted">net traders ({r.netBefore}→{r.netNow})</span></span></div>
+                    ))}
+                  </div>
+                  <div style={{ marginTop: 12 }}><SourceStamp source="Centaur Position Intelligence · Trending" at={d.trending.fetchedAt} stale={d.trending.stale} /></div>
+                </div>
+              )}
+              <MissionsCard />
+            </Reveal>
           </div>
-        </aside>
-      </div>
-    </>
-  );
-}
-
-function CallCard({ g, following }: { g: FeedGroup; following: boolean }) {
-  const excerpt = toPlainText(g.source.text, 320);
-  return (
-    <article className="card">
-      <div className="card-head">
-        <Link href={`/traders/${g.trader.id}`} className="trader" style={{ textDecoration: "none" }}>
-          <Avatar name={g.trader.name} url={g.trader.avatarUrl} />
-          <span className="name">{g.trader.name}</span>
-          {g.trader.slug && <span className="muted small">@{g.trader.slug}</span>}
-        </Link>
-        <span className="muted small">{timeAgo(g.writtenAt)}</span>
-      </div>
-
-      <div className="calls">
-        {g.events.map((e) => (
-          <span key={e.id} className="calls" style={{ margin: 0 }}>
-            <span className={`badge ${e.direction}`}>{e.direction === "long" ? "▲ LONG" : "▼ SHORT"}</span>
-            <span className="asset">${e.asset.symbol}</span>
-            <span className="muted small">{e.type}</span>
-            {e.price !== null && (
-              <span className="muted small">
-                @ {fmtPrice(e.price)}
-                {e.priceStatus === "provisional" ? " (prov.)" : ""}
-              </span>
-            )}
-            {e.assumed && <span className="badge flag" title="Inferred from position progression">assumed</span>}
-            {e.retrospective && <span className="badge flag" title="Described after it happened">retrospective</span>}
-          </span>
-        ))}
-        {following && <span className="badge flag">following</span>}
-      </div>
-
-      {excerpt && <p className="excerpt">{excerpt}</p>}
-
-      {g.source.url && (
-        <a className="source" href={g.source.url} target="_blank" rel="noopener noreferrer">
-          View source post ↗
-        </a>
+        </>
       )}
-    </article>
+    </div>
   );
 }
-

@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/supabase";
 import { readFollowerKey, setFollowerKey } from "@/lib/identity";
+import { migrateProgress } from "@/lib/progress";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,11 @@ export async function POST(req: Request) {
       );
     }
     await sb.from("follows").delete().eq("follower_key", webKey);
+    try {
+      await migrateProgress(webKey, chatKey);
+    } catch (err) {
+      console.error("progress migration failed", err instanceof Error ? err.message : err);
+    }
   }
 
   const res = NextResponse.json({ ok: true });

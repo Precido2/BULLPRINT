@@ -32,3 +32,16 @@ export function fmtPrice(n: number | null | undefined): string {
 export function cleanQuery(q: string): string {
   return q.replace(/[%_,()*\\]/g, "").trim().slice(0, 64);
 }
+
+export function fmtCompactUsd(n: number | null | undefined): string {
+  if (n === null || n === undefined || !Number.isFinite(n)) return "n/a";
+  const a = Math.abs(n);
+  const f = (v: number, s: string) => `$${v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2)}${s}`;
+  return a >= 1e9 ? f(n / 1e9, "B") : a >= 1e6 ? f(n / 1e6, "M") : a >= 1e3 ? f(n / 1e3, "K") : `$${n.toFixed(0)}`;
+}
+
+/** Hyperliquid funding is a per-hour fraction. Shown as a percentage with enough precision to be useful. */
+export function fmtFunding(f: number | null | undefined): string {
+  if (f === null || f === undefined || !Number.isFinite(f)) return "n/a";
+  return `${f >= 0 ? "+" : ""}${(f * 100).toFixed(4)}%`;
+}

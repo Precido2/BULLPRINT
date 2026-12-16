@@ -1,10 +1,11 @@
 // Alert copy. Built as Telegram HTML; every dynamic value is escaped.
 import type { FeedEvent, FeedGroup, TraderStat } from "./centaur";
 import { escapeHtml, fmtPct, fmtPrice, toPlainText } from "./text";
+import type { EventMarket } from "./market-data";
 
 const SITE = () => process.env.NEXT_PUBLIC_SITE_URL ?? "";
 
-export function alertText(g: FeedGroup, e: FeedEvent, stat?: TraderStat): string {
+export function alertText(g: FeedGroup, e: FeedEvent, stat?: TraderStat, market?: EventMarket): string {
   const dir = e.direction === "long" ? "🟢 LONG" : "🔴 SHORT";
   const name = escapeHtml(g.trader.name);
   const handle = g.trader.slug ? ` (@${escapeHtml(g.trader.slug)})` : "";
@@ -16,6 +17,11 @@ export function alertText(g: FeedGroup, e: FeedEvent, stat?: TraderStat): string
 
   const entry = e.price !== null ? `Entry ${escapeHtml(fmtPrice(e.price))}${e.priceStatus === "provisional" ? " (provisional)" : ""}` : "Entry n/a";
   lines.push(entry);
+
+  if (market) {
+    // Market-price comparison from Hyperliquid, not the trader's verified PnL.
+    lines.push(`🏷 Market now ${escapeHtml(fmtPrice(market.current))} · ${escapeHtml(fmtPct(market.changePct))} vs entry <i>(price comparison, not trader PnL)</i>`);
+  }
 
   const perf = stat?.summary.timeBasedPerformances["30D"];
   if (perf) {
@@ -36,6 +42,10 @@ export function alertText(g: FeedGroup, e: FeedEvent, stat?: TraderStat): string
     lines.push("");
     lines.push(`🔗 <a href="${escapeHtml(g.source.url)}">Source post</a>`);
   }
-  if (SITE()) lines.push(`📊 <a href="${escapeHtml(SITE())}/traders/${g.trader.id}">View on dashboard</a>`);
+  if (SITE()) {
+    const m = `📊 <a href="${escapeHtml(SITE())}/traders/${g.trader.id}">Trader profile</a>`;
+    const asset = e.asset.slug?.startsWith("crypto-") ? ` · <a href="${escapeHtml(SITE())}/markets/${encodeURIComponent(e.asset.symbol)}">$${escapeHtml(e.asset.symbol)} market</a>` : "";
+    lines.push(m + asset);
+  }
   return lines.join("\n");
 }

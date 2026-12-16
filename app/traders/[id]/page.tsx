@@ -1,160 +1,164 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { db } from "@/lib/supabase";
 import { readFollowerKey } from "@/lib/identity";
-import { fetchOpenPositions, fetchTraderStats, type FeedGroup, type OpenPosition, type TraderStat } from "@/lib/centaur";
-import { toPlainText, fmtPct, fmtPrice } from "@/lib/text";
-import { timeAgo } from "@/lib/pulse";
+import * as C from "@/lib/centaur";
+import { cachedOrNull } from "@/lib/data-cache";
+import { assetDirectory, cachedTraderStats, traderDirectory } from "@/lib/trader-intelligence";
+import { loadFeed, followedSet } from "@/lib/feed";
+import { loadMarkets, hlCoinFor } from "@/lib/market-data";
+import { fmtPct, fmtPrice } from "@/lib/text";
 import FollowButton from "@/components/FollowButton";
 import Avatar from "@/components/Avatar";
+import CallCard from "@/components/CallCard";
+import TraderPerf, { type PerfPos } from "@/components/TraderPerf";
+import Track from "@/components/Track";
+import { AssetLogo, Reveal, SourceStamp } from "@/components/ui";
+import { DonutGauge } from "@/components/charts";
 
 export const dynamic = "force-dynamic";
+
+function coverage(scored: number, ratio: number) {
+  if (scored === 0) return { label: "No scored data", cls: "outline", tip: "Centaur has no scored positions for this trader in the 30D window yet." };
+  if (scored < 10) return { label: "Limited data", cls: "warn", tip: "Fewer than 10 scored 30D positions: treat statistics as anecdotal." };
+  if (scored < 30 || ratio < 0.6) return { label: "Moderate coverage", cls: "lime", tip: "10-29 scored 30D positions, or under 60% of sampled positions scored." };
+  return { label: "Strong coverage", cls: "long", tip: "30+ scored 30D positions covering at least 60% of sampled positions. Coverage describes data volume, not trader quality." };
+}
 
 export default async function TraderPage({ params }: { params: { id: string } }) {
   const id = Number(params.id);
   if (!Number.isInteger(id) || id <= 0) notFound();
 
-  const sb = db();
-  const { data: trader } = await sb.from("traders").select("id, name, slug, avatar_url").eq("id", id).maybeSingle();
+  const dir = await traderDirectory([id]);
+  const trader = dir.get(id);
   if (!trader) notFound();
-
   const key = readFollowerKey();
-  const { data: f } = key ? await sb.from("follows").select("trader_id").eq("follower_key", key).eq("trader_id", id) : { data: null };
-  const following = !!f?.length;
+  const since180 = new Date(Date.now() - 180 * 86400e3).toISOString();
 
-  const { data: calls } = await sb.from("feed_groups").select("payload").eq("trader_id", id).order("written_at", { ascending: false }).limit(20);
-  const recentCalls = (calls ?? []).map((r) => r.payload as FeedGroup);
+  const [followed, feed, statsR, openR, histR, markets] = await Promise.all([
+    followedSet(key),
+    loadFeed({ limit: 12, traderId: id }).catch(() => []),
+    cachedTraderStats([id]),
+    cachedOrNull(`c:open:${id}`, 120, () => C.fetchOpenPositions([id]), { persist: true, provider: "centaur" }),
+    cachedOrNull(`c:hist:${id}`, 600, () => C.fetchPositionHistory(id, { startTime: since180, maxPages: 3 }), { persist: true, provider: "centaur" }),
+    loadMarkets(),
+  ]);
 
-  let stat: TraderStat | null = null;
-  let statError = false;
-  try {
-    [stat] = await fetchTraderStats([id]);
-    stat = stat ?? null;
-  } catch {
-    statError = true;
-  }
-
-  let open: OpenPosition[] = [];
-  let openError = false;
-  try {
-    open = await fetchOpenPositions([id]);
-  } catch {
-    openError = true;
-  }
-
-  const perfWindows = (["1D", "7D", "30D"] as const);
+  const stat = statsR?.data.get(id) ?? null;
   const perf = stat?.summary.timeBasedPerformances;
+  const open = openR?.data ?? [];
+  const hist = histR?.data.positions ?? [];
+  const ids = [...new Set([...open.map((p) => p.assetId), ...hist.map((p) => p.assetId)])];
+  const assets = await assetDirectory(ids);
+  const sym = (aid: number) => assets.get(aid)?.symbol ?? `#${aid}`;
+
+  const perfPos: PerfPos[] = hist.map((p) => ({ t: new Date(p.openAt).getTime(), sym: sym(p.assetId), dir: p.direction, r1: p.timeBasedPerformances["1D"]?.returnPercentage ?? null, r7: p.timeBasedPerformances["7D"]?.returnPercentage ?? null, r30: p.timeBasedPerformances["30D"]?.returnPercentage ?? null }));
+  const byAsset = new Map<number, number>();
+  hist.forEach((p) => byAsset.set(p.assetId, (byAsset.get(p.assetId) ?? 0) + 1));
+  const prefs = [...byAsset.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const longs = hist.filter((p) => p.direction === "long").length, shorts = hist.length - longs;
+  const p30 = perf?.["30D"];
+  const cov = coverage(p30?.coverage.scoredPositionsCount ?? 0, p30?.coverage.ratio ?? 0);
 
   return (
-    <>
-      <div className="card-head" style={{ marginBottom: 6 }}>
-        <div className="trader">
-          <Avatar name={trader.name} url={trader.avatar_url} />
-          <div>
-            <h1 style={{ margin: 0 }}>{trader.name}</h1>
-            {trader.slug && <div className="muted small">@{trader.slug}</div>}
-          </div>
-        </div>
-        <FollowButton traderId={id} initiallyFollowing={following} />
-      </div>
-      <p className="sub" />
-
-      <section className="card" style={{ marginBottom: 14 }}>
-        <h2>Track record</h2>
-        {statError && <p className="error">Live stats are temporarily unavailable.</p>}
-        {!statError && !stat && <p className="muted">No scored positions yet.</p>}
-        {perf && (
-          <div className="table-wrap" style={{ border: "none" }}>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Window</th>
-                  <th className="num">Win rate</th>
-                  <th className="num">Avg return</th>
-                  <th className="num">Median</th>
-                  <th className="num">Positions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {perfWindows.map((w) => {
-                  const p = perf[w];
-                  return (
-                    <tr key={w}>
-                      <td>{w}</td>
-                      <td className="num">{p.winRatePercentage != null ? `${p.winRatePercentage.toFixed(0)}%` : "n/a"}</td>
-                      <td className={`num ${(p.averageReturnPercentage ?? 0) >= 0 ? "pos" : "neg"}`}>{fmtPct(p.averageReturnPercentage)}</td>
-                      <td className="num">{fmtPct(p.medianReturnPercentage)}</td>
-                      <td className="num">{p.coverage.scoredPositionsCount}/{p.positionsCount}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className="card" style={{ marginBottom: 14 }}>
-        <h2>Open positions</h2>
-        {openError && <p className="error">Open positions are temporarily unavailable.</p>}
-        {!openError && open.length === 0 && <p className="muted">No open positions right now.</p>}
-        {open.length > 0 && (
-          <div className="table-wrap" style={{ border: "none" }}>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Asset</th>
-                  <th>Side</th>
-                  <th className="num">Entry</th>
-                  <th className="num">Live return</th>
-                </tr>
-              </thead>
-              <tbody>
-                {open.map((p) => (
-                  <tr key={p.id}>
-                    <td className="asset">#{p.assetId}</td>
-                    <td><span className={`badge ${p.direction}`}>{p.direction.toUpperCase()}</span></td>
-                    <td className="num">{fmtPrice(p.openPrice)}</td>
-                    <td className={`num ${p.currentReturnPercentage === null ? "" : p.currentReturnPercentage >= 0 ? "pos" : "neg"}`}>
-                      {p.currentReturnPercentage === null ? "n/a" : fmtPct(p.currentReturnPercentage)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section>
-        <h2>Recent calls</h2>
-        {recentCalls.length === 0 && <div className="state">No calls captured for this trader yet.</div>}
-        <div className="grid">
-          {recentCalls.map((g) => (
-            <article className="card" key={g.id}>
-              <div className="calls" style={{ marginTop: 0 }}>
-                {g.events.map((e) => (
-                  <span key={e.id} className="calls" style={{ margin: 0 }}>
-                    <span className={`badge ${e.direction}`}>{e.direction === "long" ? "▲ LONG" : "▼ SHORT"}</span>
-                    <span className="asset">${e.asset.symbol}</span>
-                    <span className="muted small">{e.type} · {timeAgo(g.writtenAt)}</span>
-                    {e.assumed && <span className="badge flag">assumed</span>}
-                    {e.retrospective && <span className="badge flag">retrospective</span>}
-                  </span>
-                ))}
+    <div className="stack">
+      <Track kind="trader_view" refId={String(id)} />
+      <Reveal>
+        <div className="card hero">
+          <div className="row-between" style={{ gap: 18 }}>
+            <div className="trader" style={{ gap: 16 }}>
+              <Avatar name={trader.name} url={trader.avatar_url} large />
+              <div style={{ minWidth: 0 }}>
+                <h1 style={{ margin: 0 }}>{trader.name}</h1>
+                <div className="row" style={{ marginTop: 6 }}>{trader.slug && <span className="muted">@{trader.slug}</span>}<span className={`pill ${cov.cls}`} title={cov.tip}>{cov.label}</span>{p30 && <span className="small muted">{p30.coverage.scoredPositionsCount} of {p30.coverage.sampledPositionsCount} sampled positions scored (30D)</span>}</div>
               </div>
-              {g.source.text && <p className="excerpt">{toPlainText(g.source.text, 240)}</p>}
-              {g.source.url && (
-                <a className="source" href={g.source.url} target="_blank" rel="noopener noreferrer">View source post ↗</a>
-              )}
-            </article>
-          ))}
+            </div>
+            <FollowButton traderId={id} initiallyFollowing={followed.has(id)} />
+          </div>
         </div>
-      </section>
+      </Reveal>
 
-      <p className="small muted" style={{ marginTop: 20 }}>
-        <Link href="/traders">← All traders</Link>
-      </p>
-    </>
+      <Reveal delay={0.05}>
+        <h2>Track record</h2>
+        {!perf ? <div className="state">{statsR === null ? "Live stats are temporarily unavailable." : "No scored positions yet."}</div> : (
+          <div className="grid g3">
+            {(["1D", "7D", "30D"] as const).map((w) => { const p = perf[w]; return (
+              <div className="card" key={w}>
+                <div className="row-between"><b>{w}</b><span className="small muted">{p.coverage.scoredPositionsCount}/{p.positionsCount} scored · {(p.coverage.ratio * 100).toFixed(0)}% coverage</span></div>
+                <div className="grid g3" style={{ marginTop: 10, gap: 8 }}>
+                  <div><div className="statlabel">Win rate</div><div className="statvalue" style={{ fontSize: 22 }}>{p.winRatePercentage != null ? `${p.winRatePercentage.toFixed(0)}%` : "n/a"}</div></div>
+                  <div><div className="statlabel">Avg</div><div className={`statvalue ${(p.averageReturnPercentage ?? 0) >= 0 ? "pos" : "neg"}`} style={{ fontSize: 22 }}>{fmtPct(p.averageReturnPercentage)}</div></div>
+                  <div><div className="statlabel">Median</div><div className="statvalue" style={{ fontSize: 22 }}>{fmtPct(p.medianReturnPercentage)}</div></div>
+                </div>
+                {p.coverage.scoredPositionsCount < 5 && <div className="note" style={{ marginTop: 10 }}>Small sample: fewer than 5 scored positions.</div>}
+              </div>); })}
+          </div>
+        )}
+        {statsR && <div style={{ marginTop: 8 }}><SourceStamp source="Centaur trader stats" at={statsR.fetchedAt} stale={statsR.stale} /></div>}
+      </Reveal>
+
+      <Reveal delay={0.1}>
+        <div className="card">
+          <h2>Performance timeline</h2>
+          {histR === null ? <div className="state">Position history is temporarily unavailable.</div> : <TraderPerf positions={perfPos} truncated={histR.data.truncated} />}
+          {histR && <div style={{ marginTop: 10 }}><SourceStamp source="Centaur positions" at={histR.fetchedAt} stale={histR.stale} /></div>}
+        </div>
+      </Reveal>
+
+      <div className="grid g2">
+        <Reveal delay={0.12}>
+          <div className="card" style={{ height: "100%" }}>
+            <h2>Asset preferences & direction</h2>
+            {hist.length === 0 ? <div className="muted">No position history in the last 180 days.</div> : (
+              <div className="row" style={{ gap: 20, alignItems: "flex-start" }}>
+                <DonutGauge long={longs} short={shorts} size={130} label="long" />
+                <div className="stack" style={{ flex: 1, minWidth: 180, gap: 9 }}>
+                  {prefs.map(([aid, n]) => (<Link key={aid} href={`/markets/${encodeURIComponent(sym(aid))}`} style={{ display: "grid", gap: 4 }}><div className="row-between"><span className="row" style={{ gap: 8 }}><AssetLogo symbol={sym(aid)} url={assets.get(aid)?.logo_url ?? null} /><b className="asset">${sym(aid)}</b></span><span className="small muted num">{n} positions</span></div><div className="bar"><span className="a" style={{ width: `${(n / prefs[0][1]) * 100}%` }} /></div></Link>))}
+                  <div className="small muted">{longs} long · {shorts} short in {hist.length} positions (180d)</div>
+                </div>
+              </div>
+            )}
+          </div>
+        </Reveal>
+
+        <Reveal delay={0.14}>
+          <div className="card" style={{ height: "100%" }}>
+            <h2>Open positions</h2>
+            {openR === null ? <div className="state">Open positions are temporarily unavailable.</div> : open.length === 0 ? <div className="muted">No open positions right now.</div> : (
+              <div className="table-wrap" style={{ border: 0 }}><table className="table" style={{ minWidth: 380 }}>
+                <thead><tr><th>Asset</th><th>Side</th><th className="num">Entry</th><th className="num">Centaur return</th></tr></thead>
+                <tbody>{open.map((p) => { const a = assets.get(p.assetId); const coin = a && markets ? hlCoinFor(a, markets.data) : null; const mk = coin && markets ? markets.data[coin].markPx : null; const mv = mk && p.openPrice ? (mk / p.openPrice - 1) * 100 : null; return (
+                  <tr key={p.id}>
+                    <td><Link href={`/markets/${encodeURIComponent(sym(p.assetId))}`} className="asset">${sym(p.assetId)}</Link></td>
+                    <td><span className={`pill ${p.direction}`}>{p.direction.toUpperCase()}</span></td>
+                    <td className="num">{fmtPrice(p.openPrice)}{mv !== null && <div className={`small ${mv >= 0 ? "pos" : "neg"}`} title="Hyperliquid market move since the recorded entry price. Not trader PnL.">mkt {fmtPct(mv, 2)}</div>}</td>
+                    <td className={`num ${p.currentReturnPercentage === null ? "" : p.currentReturnPercentage >= 0 ? "pos" : "neg"}`}>{p.currentReturnPercentage === null ? "n/a" : fmtPct(p.currentReturnPercentage)}</td>
+                  </tr>); })}</tbody>
+              </table></div>
+            )}
+            {openR && <div style={{ marginTop: 8 }}><SourceStamp source="Centaur open positions" at={openR.fetchedAt} stale={openR.stale} /></div>}
+          </div>
+        </Reveal>
+      </div>
+
+      {hist.length > 0 && (
+        <Reveal delay={0.16}>
+          <div className="card"><h2>Historical trade activity</h2>
+            <div className="table-wrap" style={{ border: 0 }}><table className="table">
+              <thead><tr><th>Opened</th><th>Asset</th><th>Side</th><th className="num">Entry</th><th className="num">1D</th><th className="num">7D</th><th className="num">30D</th></tr></thead>
+              <tbody>{hist.slice(0, 15).map((p) => (<tr key={p.id}>
+                <td>{new Date(p.openAt).toLocaleDateString()}</td><td><span className="asset">${sym(p.assetId)}</span></td><td><span className={`pill ${p.direction}`}>{p.direction.toUpperCase()}</span></td><td className="num">{fmtPrice(p.openPrice)}{p.openPriceStatus === "provisional" && <span className="muted small"> prov.</span>}</td>
+                {(["1D", "7D", "30D"] as const).map((w) => { const r = p.timeBasedPerformances[w]?.returnPercentage ?? null; return <td key={w} className={`num ${r === null ? "muted" : r >= 0 ? "pos" : "neg"}`}>{r === null ? "n/a" : fmtPct(r)}</td>; })}
+              </tr>))}</tbody>
+            </table></div>
+          </div>
+        </Reveal>
+      )}
+
+      <Reveal delay={0.18}>
+        <h2>Recent calls & source posts</h2>
+        {feed.length === 0 ? <div className="state">No calls captured for this trader yet.</div> : <div className="grid">{feed.map((g) => <CallCard key={g.id} g={g} following={followed.has(id)} />)}</div>}
+      </Reveal>
+      <p className="small muted"><Link href="/traders" className="srclink">← All traders</Link></p>
+    </div>
   );
 }

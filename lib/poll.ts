@@ -5,6 +5,8 @@ import { db } from "./supabase";
 import { alertText } from "./alerts";
 import { fetchFeed, fetchTraderStats, type FeedGroup, type TraderStat } from "./centaur";
 import { sendTelegram } from "./telegram";
+import { getMarkets } from "./hyperliquid";
+import { marketContext } from "./market-data";
 
 const MAX_PAGES = 40;
 const MAX_ALERT_AGE_MS = 6 * 60 * 60 * 1000; // don't alert on opens older than 6h (late or backfilled)
@@ -28,6 +30,15 @@ async function ingest(groups: FeedGroup[], alert: boolean): Promise<number> {
   }
   const { error: tErr } = await sb.from("traders").upsert([...traders.values()].map((t) => ({ ...t, updated_at: now })), { onConflict: "id" });
   if (tErr) throw new Error(`traders upsert: ${tErr.message}`);
+
+  // Asset directory for the dashboard. Isolated: a failure here must never break ingestion or alerts.
+  try {
+    const assets = new Map<number, { id: number; name: string; symbol: string; slug: string | null; logo_url: string | null }>();
+    for (const g of groups) for (const e of g.events) assets.set(e.asset.id, { id: e.asset.id, name: e.asset.name, symbol: e.asset.symbol, slug: e.asset.slug, logo_url: e.asset.logoUrl });
+    if (assets.size) await sb.from("assets").upsert([...assets.values()].map((a) => ({ ...a, updated_at: now })), { onConflict: "id" });
+  } catch (err) {
+    console.error("assets upsert skipped:", err instanceof Error ? err.message : err);
+  }
 
   return alert ? alertNewOpens(groups) : 0;
 }
@@ -56,6 +67,13 @@ async function alertNewOpens(groups: FeedGroup[]): Promise<number> {
   const unmuted = new Set((links ?? []).filter((l) => !l.muted).map((l) => Number(l.chat_id)));
 
   const stats = await statsFor(traderIds);
+  // Market context is decoration from a second provider; an outage must never delay or drop an alert.
+  let markets: Awaited<ReturnType<typeof getMarkets>>["data"]["markets"] | null = null;
+  try {
+    markets = (await getMarkets()).data.markets;
+  } catch {
+    markets = null;
+  }
   let sent = 0;
 
   for (const { g, e } of pairs) {
@@ -74,7 +92,7 @@ async function alertNewOpens(groups: FeedGroup[]): Promise<number> {
       if (!claimed?.length) continue;
 
       try {
-        await sendTelegram(chat, alertText(g, e, stats.get(e.traderId)), {
+        await sendTelegram(chat, alertText(g, e, stats.get(e.traderId), markets ? marketContext([g], markets)[e.id] : undefined), {
           inline_keyboard: [[{ text: "Unfollow", callback_data: `u:${e.traderId}` }]],
         });
         sent++;
