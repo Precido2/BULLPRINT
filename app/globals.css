@@ -689,3 +689,9 @@ html[data-theme="light"] .story { --text: #f5f6f8; --text-2: #c9ced6; --muted: #
 .rule label { display: grid; gap: 5px; font-size: 13px; color: var(--text-2); }
 .rule .input { width: 100%; font-size: 16px; }
 .rule .wide { grid-column: 1 / -1; }
+
+/* ---------- every page lines up with the header's edges ---------- */
+.prose { max-width: 1208px; }
+@media (max-width: 760px) {
+  .wrap { padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+}
