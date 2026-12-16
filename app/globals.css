@@ -714,3 +714,16 @@ html[data-theme="light"] .story { --text: #f5f6f8; --text-2: #c9ced6; --muted: #
 .sig-idea h3 { margin: 10px 0 0; }
 .sig .ch1 { order: 1; } .sig .ch2 { order: 2; } .sig .ch3 { order: 3; } .sig .ch4 { order: 4; } .sig .sig-end { order: 5; }
 .sig .sig-head { order: 0; }
+
+/* ---------- a dot travelling round the edge of each box ---------- */
+@supports (offset-path: border-box) {
+  :is(.tick, .dock, .foot-in, .sig .sig-item) { position: relative; }
+  :is(.card, .hero, .dock, .xcol, .xbox, .tick, .foot-in, .docs-nav, .sig .sig-item)::after {
+    content: ""; position: absolute; top: 0; left: 0; width: 6px; height: 6px; border-radius: 50%; pointer-events: none;
+    background: var(--text); box-shadow: 0 0 8px 2px var(--text);
+    offset-path: border-box; offset-anchor: center; animation: edge-dot 9s linear infinite;
+  }
+  .sig .sig-item::after, .tick::after { animation-duration: 6s; }
+}
+@keyframes edge-dot { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@media (prefers-reduced-motion: reduce) { :is(.card, .hero, .dock, .xcol, .xbox, .tick, .foot-in, .docs-nav, .sig .sig-item)::after { display: none; } }
