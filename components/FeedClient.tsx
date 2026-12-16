@@ -7,6 +7,7 @@ import Avatar from "./Avatar";
 import Icon from "./icons";
 import { AssetLogo, TimeAgo } from "./ui";
 import { useFollow } from "./useFollow";
+import FeedPulse from "./FeedPulse";
 import type { FeedItem } from "@/lib/feed";
 
 type Filter = "all" | "long" | "short" | "open" | "close";
@@ -98,7 +99,7 @@ export default function FeedClient({ initial, following: f0, serverTime }: { ini
     <div className="x">
       <section className="xcol" aria-label="Timeline">
         <div className="xtop">
-          <h1>Live feed</h1>
+          <h1><img src="/logo.svg" alt="" width={30} height={30} />Live feed</h1>
           <div className="xtabs" role="tablist">
             {([["all", "For you"], ["following", "Following"]] as const).map(([id, label]) => (
               <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}><span>{label}</span></button>
@@ -116,6 +117,12 @@ export default function FeedClient({ initial, following: f0, serverTime }: { ini
           {failed && <span className="pill warn">update failed, retrying</span>}
           <button onClick={poll}>Refresh</button>
         </div>
+        <div className="xlegend" aria-label="How to read a call">
+          <span><i className="dot-l" />Long = bet the price rises</span>
+          <span><i className="dot-s" />Short = bet it falls</span>
+          <span>Entry = price the trader got in</span>
+          <span>Market = live Hyperliquid price</span>
+        </div>
         {unseen > 0 && <button className="xshow" onClick={showPending}>Show {unseen} post{unseen > 1 ? "s" : ""}</button>}
         {view.length === 0 && <div className="xempty">{items.length === 0 ? "No calls in the feed yet. Check back shortly." : tab === "following" && following.size === 0 ? "Follow a trader and their posts appear here." : "No posts match these filters."}</div>}
         <AnimatePresence initial={false}>
@@ -125,6 +132,7 @@ export default function FeedClient({ initial, following: f0, serverTime }: { ini
 
       <aside className="xside">
         <label className="xsearch"><Icon name="search" /><input placeholder="Search posts" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the feed" /></label>
+        <FeedPulse items={items} />
         {trends.length > 0 && (
           <div className="xbox">
             <h2>What&apos;s happening</h2>
