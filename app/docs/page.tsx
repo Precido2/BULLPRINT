@@ -94,7 +94,7 @@ export default function DocsPage() {
 
         <section className="card" id="build">
           <h2>Run it yourself</h2>
-          <p>BULLPRINT is a Next.js app backed by Supabase, with a poller that reads the Centaur feed every minute and a Telegram webhook. Setup steps and environment variables are in the <a href={REPO} target="_blank" rel="noopener noreferrer">README</a>, and the data flow is in <a href={`${REPO}/blob/main/docs/ARCHITECTURE.md`} target="_blank" rel="noopener noreferrer">ARCHITECTURE.md</a>.</p>
+          <p>BULLPRINT is an open source Next.js app. The <a href={REPO} target="_blank" rel="noopener noreferrer">README</a> shows how to run it locally, and the data flow is in <a href={`${REPO}/blob/main/docs/ARCHITECTURE.md`} target="_blank" rel="noopener noreferrer">ARCHITECTURE.md</a>.</p>
         </section>
       </div>
     </div>
