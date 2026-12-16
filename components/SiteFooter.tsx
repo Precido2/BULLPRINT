@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LiveStatus } from "./LivePrices";
+import { TelegramLogo, XLogo } from "./SocialIcons";
 
 const EXT = { target: "_blank", rel: "noopener noreferrer" } as const;
 
@@ -12,6 +13,10 @@ export default function SiteFooter({ bot }: { bot?: string }) {
             <Link href="/" className="brand" style={{ padding: 0 }}><img src="/icon.svg" alt="" width={34} height={34} /><span>BULL<span className="accent">PRINT</span></span></Link>
             <p>Follow public traders, read their calls against live market prices, and get a Telegram alert when someone you follow opens a position.</p>
             <LiveStatus />
+            <div className="foot-social">
+              {bot && <a className="social" href={`https://t.me/${bot}`} {...EXT} aria-label="Open the BULLPRINT Telegram bot"><TelegramLogo />Telegram bot</a>}
+              <a className="social" href="https://x.com/Precidoboss" {...EXT} aria-label="BULLPRINT on X, @Precidoboss"><XLogo />@Precidoboss</a>
+            </div>
           </div>
           <div>
             <h4>Product</h4>
@@ -23,7 +28,6 @@ export default function SiteFooter({ bot }: { bot?: string }) {
             <h4>Your account</h4>
             <div className="foot-links">
               <Link href="/following">Following</Link><Link href="/achievements">Achievements</Link><Link href="/settings">Settings</Link>
-              {bot && <a href={`https://t.me/${bot}`} {...EXT}>Telegram bot</a>}
             </div>
           </div>
           <div>

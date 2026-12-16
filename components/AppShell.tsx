@@ -8,6 +8,7 @@ import { AssetLogo } from "./ui";
 import { LiveStatus } from "./LivePrices";
 import { useGame } from "./GameProvider";
 import SiteFooter from "./SiteFooter";
+import ThemeToggle from "./ThemeToggle";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: "dashboard" },
@@ -112,6 +113,7 @@ export default function AppShell({ children, bot }: { children: ReactNode; bot?:
                   <span className="progress" style={{ marginTop: 3 }}><motion.span initial={false} animate={{ width: `${lv?.pct ?? 0}%` }} transition={{ duration: 0.8, ease: "easeOut" }} /></span>
                 </span>
               </Link>
+              <ThemeToggle />
             </div>
           </div>
           <nav className="tabs" ref={tabs} aria-label="Primary">
