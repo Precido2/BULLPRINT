@@ -50,6 +50,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const res = await fetch("/api/engage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ events }) });
       if (res.ok) apply(await res.json());
     } catch { /* engagement is decoration; never surface network errors */ }
+    if (queue.current.length && !timer.current) timer.current = setTimeout(flush, 500);
   }, [apply]);
 
   const track = useCallback((kind: EventKind, ref: string) => {

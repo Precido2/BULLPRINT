@@ -120,8 +120,14 @@ export async function migrateProgress(from: string, to: string) {
     sb.from("xp_ledger").select("reason, xp").eq("follower_key", from),
     sb.from("watchlist").select("asset_id, symbol").eq("follower_key", from),
   ]);
-  if (ev.data?.length) await sb.from("user_events").upsert(ev.data.map((r) => ({ ...r, follower_key: to })), { onConflict: "follower_key,kind,ref,day", ignoreDuplicates: true });
-  if (xp.data?.length) await sb.from("xp_ledger").upsert(xp.data.map((r) => ({ ...r, follower_key: to })), { onConflict: "follower_key,reason", ignoreDuplicates: true });
-  if (wl.data?.length) await sb.from("watchlist").upsert(wl.data.map((r) => ({ ...r, follower_key: to })), { onConflict: "follower_key,asset_id", ignoreDuplicates: true });
+  const read = ev.error ?? xp.error ?? wl.error;
+  if (read) throw new Error(`progress read: ${read.message}`);
+  const ok = async (q: PromiseLike<{ error: { message: string } | null }>) => {
+    const { error } = await q;
+    if (error) throw new Error(`progress copy: ${error.message}`);
+  };
+  if (ev.data?.length) await ok(sb.from("user_events").upsert(ev.data.map((r) => ({ ...r, follower_key: to })), { onConflict: "follower_key,kind,ref,day", ignoreDuplicates: true }));
+  if (xp.data?.length) await ok(sb.from("xp_ledger").upsert(xp.data.map((r) => ({ ...r, follower_key: to })), { onConflict: "follower_key,reason", ignoreDuplicates: true }));
+  if (wl.data?.length) await ok(sb.from("watchlist").upsert(wl.data.map((r) => ({ ...r, follower_key: to })), { onConflict: "follower_key,asset_id", ignoreDuplicates: true }));
   await Promise.all([sb.from("user_events").delete().eq("follower_key", from), sb.from("xp_ledger").delete().eq("follower_key", from), sb.from("watchlist").delete().eq("follower_key", from)]);
 }

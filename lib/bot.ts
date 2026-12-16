@@ -90,19 +90,16 @@ export async function handleCallback(cb: Cb) {
 async function onStart(chatId: number, arg: string) {
   if (arg.startsWith("r_")) return onNewRule(chatId, arg);
   // Deep link from the dashboard: /start w_<hex> moves web follows onto this chat.
-  if (arg.startsWith("w_")) {
-    const webKey = `web:${arg.slice(2).replace(/[^a-f0-9]/gi, "")}`;
+  if (/^w_[a-f0-9]{32}$/.test(arg)) {
     const sb = db();
-    const { data: webFollows } = await sb.from("follows").select("trader_id, trader_name, trader_handle").eq("follower_key", webKey);
-    for (const f of webFollows ?? []) {
-      await sb.from("follows").upsert(
-        { follower_key: `tg:${chatId}`, trader_id: f.trader_id, trader_name: f.trader_name, trader_handle: f.trader_handle },
-        { onConflict: "follower_key,trader_id", ignoreDuplicates: true },
-      );
+    const { data: webFollows } = await sb.from("follows").select("trader_id, trader_name, trader_handle").eq("follower_key", `web:${arg.slice(2)}`);
+    // Copy only. The website's copy is removed when the browser enters the code, so nothing disappears from it.
+    if (webFollows?.length) {
+      const { error } = await sb.from("follows").upsert(webFollows.map((f) => ({ ...f, follower_key: `tg:${chatId}` })), { onConflict: "follower_key,trader_id", ignoreDuplicates: true });
+      if (error) return sendTelegram(chatId, "Couldn't copy your follows. Please try the link again.");
     }
-    if (webFollows?.length) await sb.from("follows").delete().eq("follower_key", webKey);
-    await sendTelegram(chatId, `✅ Linked. ${webFollows?.length ?? 0} trader(s) moved to this chat.\n\n${HELP}`);
-    return;
+    await sendTelegram(chatId, `✅ Alerts are on for ${webFollows?.length ?? 0} trader(s). To finish connecting the website, enter the code below.`);
+    return onLink(chatId);
   }
   return sendTelegram(chatId, `Welcome to BULLPRINT. Follow Centaur traders and get a Telegram alert the moment they open a position, with entry price, their track record and a link to the source post.\n\n${HELP}`);
 }

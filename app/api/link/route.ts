@@ -39,13 +39,12 @@ export async function POST(req: Request) {
   const webKey = readFollowerKey();
   if (webKey && webKey.startsWith("web:") && webKey !== chatKey) {
     const { data: webFollows } = await sb.from("follows").select("trader_id, trader_name, trader_handle").eq("follower_key", webKey);
-    for (const f of webFollows ?? []) {
-      await sb.from("follows").upsert(
-        { follower_key: chatKey, trader_id: f.trader_id, trader_name: f.trader_name, trader_handle: f.trader_handle },
-        { onConflict: "follower_key,trader_id", ignoreDuplicates: true },
-      );
+    let copied = true;
+    if (webFollows?.length) {
+      const { error } = await sb.from("follows").upsert(webFollows.map((f) => ({ ...f, follower_key: chatKey })), { onConflict: "follower_key,trader_id", ignoreDuplicates: true });
+      copied = !error;
     }
-    await sb.from("follows").delete().eq("follower_key", webKey);
+    if (copied) await sb.from("follows").delete().eq("follower_key", webKey);
     try {
       await migrateProgress(webKey, chatKey);
     } catch (err) {
