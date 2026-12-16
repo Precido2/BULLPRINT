@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import Avatar from "./Avatar";
+import { AssetLogo } from "./ui";
 import { useGame } from "./GameProvider";
 import { fmtPct } from "@/lib/text";
 
@@ -38,7 +39,7 @@ export default function LeaderboardClient({ boards, assets, minPositions }: { bo
       <div className="filters">{CATS.map((x) => <button key={x.id} className={`chip${cat === x.id ? " on" : ""}`} onClick={() => setCat(x.id)} aria-pressed={cat === x.id}>{x.label}</button>)}</div>
       <div className="filters">
         {(cat === "median" || cat === "win" || cat === "avg") && <div className="seg">{(["7D", "30D"] as const).map((w) => <button key={w} className={win === w ? "on" : ""} onClick={() => setWin(w)}>{w}</button>)}</div>}
-        {cat === "asset" && <select className="input" value={asset} onChange={(e) => setAsset(Number(e.target.value))} aria-label="Asset">{assets.map((a) => <option key={a.id} value={a.id}>${a.symbol}</option>)}</select>}
+        {cat === "asset" && <div className="row" role="group" aria-label="Asset" style={{ gap: 6 }}>{assets.map((a) => <button key={a.id} className={`chip chip-coin${asset === a.id ? " on" : ""}`} onClick={() => setAsset(a.id)} aria-pressed={asset === a.id}><AssetLogo symbol={a.symbol} />${a.symbol}</button>)}</div>}
         <input className="input" style={{ flex: "1 1 200px" }} placeholder="Search traders…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search leaderboard" />
         <button className="btn btn-sm" onClick={() => setSortAsc((s) => !s)}>{sortAsc ? "Worst first" : "Best first"}</button>
       </div>

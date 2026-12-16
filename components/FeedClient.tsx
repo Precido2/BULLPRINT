@@ -1,20 +1,26 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
+import Link from "next/link";
 import CallCard from "./CallCard";
-import { TimeAgo } from "./ui";
+import Avatar from "./Avatar";
+import Icon from "./icons";
+import { AssetLogo, TimeAgo } from "./ui";
+import { useFollow } from "./useFollow";
 import type { FeedItem } from "@/lib/feed";
 
-type Filter = "all" | "following" | "long" | "short" | "open" | "close";
+type Filter = "all" | "long" | "short" | "open" | "close";
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: "all", label: "All activity" }, { id: "following", label: "Following" }, { id: "long", label: "Long" },
-  { id: "short", label: "Short" }, { id: "open", label: "New opens" }, { id: "close", label: "Closures" },
+  { id: "all", label: "All" }, { id: "long", label: "Long" }, { id: "short", label: "Short" },
+  { id: "open", label: "New opens" }, { id: "close", label: "Closures" },
 ];
 
 export default function FeedClient({ initial, following: f0, serverTime }: { initial: FeedItem[]; following: number[]; serverTime: string }) {
   const [items, setItems] = useState(initial);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
-  const [following, setFollowing] = useState(new Set(f0));
+  const [pending, setPending] = useState<FeedItem[]>([]);
+  const [tab, setTab] = useState<"all" | "following">("all");
+  const { following, setFollowing, busy, toggle } = useFollow(f0);
   const [filter, setFilter] = useState<Filter>("all");
   const [asset, setAsset] = useState("all");
   const [q, setQ] = useState("");
@@ -30,11 +36,39 @@ export default function FeedClient({ initial, following: f0, serverTime }: { ini
       if (!j.ok) throw new Error();
       setFailed(false); setChecked(j.serverTime); setFollowing(new Set(j.following));
       const incoming: FeedItem[] = j.items;
+      // New posts wait behind a "Show posts" bar, so the timeline never jumps while you read.
       if (incoming.length) {
-        setItems((cur) => { const ids = new Set(cur.map((x) => x.id)); const add = incoming.filter((x) => !ids.has(x.id)); if (!add.length) return cur; newest.current = add[0].writtenAt > (newest.current ?? "") ? add[0].writtenAt : newest.current; setFresh((s) => new Set([...s, ...add.map((a) => a.id)])); return [...add, ...cur].slice(0, 150); });
+        newest.current = incoming[0].writtenAt > (newest.current ?? "") ? incoming[0].writtenAt : newest.current;
+        setPending((cur) => { const ids = new Set(cur.map((x) => x.id)); return [...incoming.filter((x) => !ids.has(x.id)), ...cur].slice(0, 150); });
       }
     } catch { setFailed(true); }
-  }, []);
+  }, [setFollowing]);
+
+  const showPending = () => {
+    const ids = new Set(items.map((x) => x.id));
+    const add = pending.filter((x) => !ids.has(x.id));
+    setItems([...add, ...items].slice(0, 150));
+    setFresh(new Set(add.map((a) => a.id)));
+    setPending([]);
+  };
+  const unseen = pending.filter((p) => !items.some((x) => x.id === p.id)).length;
+
+  // Right-hand column, built only from the posts already loaded.
+  const trends = useMemo(() => {
+    const m = new Map<string, { symbol: string; logo: string | null; long: number; short: number }>();
+    items.forEach((g) => g.events.forEach((e) => {
+      const t = m.get(e.asset.symbol) ?? { symbol: e.asset.symbol, logo: e.asset.logoUrl, long: 0, short: 0 };
+      t[e.direction]++;
+      m.set(e.asset.symbol, t);
+    }));
+    return [...m.values()].sort((a, b) => b.long + b.short - (a.long + a.short)).slice(0, 5);
+  }, [items]);
+  const suggested = useMemo(() => {
+    const m = new Map<number, FeedItem["trader"] & { n: number }>();
+    items.forEach((g) => m.set(g.trader.id, { ...g.trader, n: (m.get(g.trader.id)?.n ?? 0) + 1 }));
+    return [...m.values()].sort((a, b) => b.n - a.n);
+  }, [items]);
+  const who = suggested.filter((t) => !f0.includes(t.id)).slice(0, 4);
 
   useEffect(() => {
     const id = setInterval(() => { if (!document.hidden) poll(); }, 30000);
@@ -46,7 +80,7 @@ export default function FeedClient({ initial, following: f0, serverTime }: { ini
   const view = useMemo(() => {
     const needle = q.trim().toLowerCase();
     let out = items.filter((g) => {
-      if (filter === "following" && !following.has(g.trader.id)) return false;
+      if (tab === "following" && !following.has(g.trader.id)) return false;
       if (filter === "long" && !g.events.some((e) => e.direction === "long")) return false;
       if (filter === "short" && !g.events.some((e) => e.direction === "short")) return false;
       if (filter === "open" && !g.events.some((e) => e.type === "open")) return false;
@@ -58,28 +92,62 @@ export default function FeedClient({ initial, following: f0, serverTime }: { ini
     if (sort === "old") out = [...out].reverse();
     if (sort === "trader") out = [...out].sort((a, b) => a.trader.name.localeCompare(b.trader.name));
     return out;
-  }, [items, filter, asset, q, sort, following]);
+  }, [items, filter, asset, q, sort, following, tab]);
 
   return (
-    <div>
-      <div className="filters">
-        {FILTERS.map((f) => <button key={f.id} className={`chip${filter === f.id ? " on" : ""}`} onClick={() => setFilter(f.id)} aria-pressed={filter === f.id}>{f.label}</button>)}
-      </div>
-      <div className="filters">
-        <input className="input" style={{ flex: "1 1 200px" }} placeholder="Search trader, asset or text…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the feed" />
-        <select className="input" value={asset} onChange={(e) => setAsset(e.target.value)} aria-label="Filter by asset"><option value="all">All assets</option>{assets.map((a) => <option key={a} value={a}>${a}</option>)}</select>
-        <select className="input" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="trader">Trader A–Z</option></select>
-        <button className="btn btn-sm" onClick={poll}>Refresh</button>
-      </div>
-      <div className="srcstamp" style={{ marginBottom: 12 }}>
-        <span className="dot live" /> Auto-checks every 30s · last checked <TimeAgo iso={checked} /> · {view.length} of {items.length} calls shown {failed && <span className="pill warn">update failed, retrying</span>}
-      </div>
-      {view.length === 0 && <div className="state">{items.length === 0 ? "No calls in the feed yet. Check back shortly." : "No calls match these filters."}</div>}
-      <div className="grid">
+    <div className="x">
+      <section className="xcol" aria-label="Timeline">
+        <div className="xtop">
+          <h1>Live feed</h1>
+          <div className="xtabs" role="tablist">
+            {([["all", "For you"], ["following", "Following"]] as const).map(([id, label]) => (
+              <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}><span>{label}</span></button>
+            ))}
+          </div>
+        </div>
+        <div className="xfilters">
+          {FILTERS.map((f) => <button key={f.id} className={`xchip${filter === f.id ? " on" : ""}`} onClick={() => setFilter(f.id)} aria-pressed={filter === f.id}>{f.label}</button>)}
+          <select value={asset} onChange={(e) => setAsset(e.target.value)} aria-label="Filter by asset"><option value="all">All assets</option>{assets.map((a) => <option key={a} value={a}>${a}</option>)}</select>
+          <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort"><option value="new">Latest</option><option value="old">Oldest</option><option value="trader">Trader A–Z</option></select>
+        </div>
+        <div className="xstatus">
+          <span className="dot live" />
+          <span>Checks every 30s, last <TimeAgo iso={checked} /></span>
+          {failed && <span className="pill warn">update failed, retrying</span>}
+          <button onClick={poll}>Refresh</button>
+        </div>
+        {unseen > 0 && <button className="xshow" onClick={showPending}>Show {unseen} post{unseen > 1 ? "s" : ""}</button>}
+        {view.length === 0 && <div className="xempty">{items.length === 0 ? "No calls in the feed yet. Check back shortly." : tab === "following" && following.size === 0 ? "Follow a trader and their posts appear here." : "No posts match these filters."}</div>}
         <AnimatePresence initial={false}>
-          {view.map((g) => <CallCard key={g.id} g={g} following={following.has(g.trader.id)} fresh={fresh.has(g.id)} />)}
+          {view.map((g) => <CallCard key={g.id} g={g} following={following.has(g.trader.id)} fresh={fresh.has(g.id)} onToggleFollow={() => toggle(g.trader.id)} followBusy={busy === g.trader.id} />)}
         </AnimatePresence>
-      </div>
+      </section>
+
+      <aside className="xside">
+        <label className="xsearch"><Icon name="search" /><input placeholder="Search posts" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the feed" /></label>
+        {trends.length > 0 && (
+          <div className="xbox">
+            <h2>What&apos;s happening</h2>
+            {trends.map((t) => (
+              <Link key={t.symbol} href={`/markets/${encodeURIComponent(t.symbol)}`} className="xrow">
+                <AssetLogo symbol={t.symbol} url={t.logo} />
+                <span className="xgrow"><b>${t.symbol}</b><span className="xmuted">{t.long} long · {t.short} short in this feed</span></span>
+              </Link>
+            ))}
+          </div>
+        )}
+        {who.length > 0 && (
+          <div className="xbox">
+            <h2>Who to follow</h2>
+            {who.map((t) => (
+              <div key={t.id} className="xrow">
+                <Link href={`/traders/${t.id}`} className="xgrow xwho"><Avatar name={t.name} url={t.avatarUrl} /><span className="xgrow"><b>{t.name}</b><span className="xmuted">{t.slug ? `@${t.slug}` : `${t.n} posts`}</span></span></Link>
+                <button className={`xfollow${following.has(t.id) ? " on" : ""}`} onClick={() => toggle(t.id)} disabled={busy === t.id}>{following.has(t.id) ? "Following" : "Follow"}</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </aside>
     </div>
   );
 }

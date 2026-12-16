@@ -1,6 +1,7 @@
 "use client";
 import { animate, motion, useReducedMotion } from "framer-motion";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { LOCAL_COINS } from "@/lib/coins";
 
 /** Counts up to the exact final value. Used for statistics counts only, never for prices. */
 export function AnimatedNumber({ value, decimals = 0, prefix = "", suffix = "" }: { value: number; decimals?: number; prefix?: string; suffix?: string }) {
@@ -60,11 +61,23 @@ export function SourceStamp({ source, at, stale }: { source: string; at: string 
   );
 }
 
-export function AssetLogo({ symbol, url, large }: { symbol: string; url: string | null; large?: boolean }) {
+/** Logo sources in order: the one Centaur sends, a bundled icon, Hyperliquid's icon, then initials. */
+export function AssetLogo({ symbol, url, large }: { symbol: string; url?: string | null; large?: boolean }) {
+  const sym = symbol.toUpperCase();
+  const sources = [url, LOCAL_COINS.has(sym) ? `/coins/${sym}.svg` : null, `https://app.hyperliquid.xyz/coins/${encodeURIComponent(sym)}.svg`].filter((s): s is string => !!s);
+  const [failed, setFailed] = useState<string[]>([]);
+  const src = sources.find((s) => !failed.includes(s));
+  const img = useRef<HTMLImageElement>(null);
+  const fail = (s: string) => setFailed((f) => (f.includes(s) ? f : [...f, s]));
+  // An image can fail before React attaches onError (server-rendered pages), so check once after mount.
+  useEffect(() => {
+    const el = img.current;
+    if (el && src && el.complete && el.naturalWidth === 0) el.decode().catch(() => fail(src));
+  }, [src]);
   const cls = `assetlogo${large ? " lg" : ""}`;
   // eslint-disable-next-line @next/next/no-img-element
-  if (url) return <img className={cls} src={url} alt="" loading="lazy" referrerPolicy="no-referrer" />;
-  return <span className={`${cls} assetfallback`} aria-hidden>{symbol.slice(0, 2).toUpperCase()}</span>;
+  if (src) return <img ref={img} key={src} className={cls} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => fail(src)} />;
+  return <span className={`${cls} assetfallback`} aria-hidden>{sym.slice(0, 2)}</span>;
 }
 
 export function Stat({ label, children, note, hot }: { label: string; children: ReactNode; note?: ReactNode; hot?: boolean }) {

@@ -14,6 +14,25 @@ export function toPlainText(raw: string | null | undefined, max = 280): string {
   return stripped.length > max ? stripped.slice(0, max - 1).trimEnd() + "…" : stripped;
 }
 
+/** Like toPlainText, but keeps the post's line breaks for the timeline view. Still never rendered as HTML. */
+export function toPostText(raw: string | null | undefined, max = 4000): string {
+  if (!raw) return "";
+  const text = raw
+    .replace(/<br\s*\/?>|<\/(p|div|blockquote)>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\r/g, "")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return text.length > max ? text.slice(0, max - 1).trimEnd() + "…" : text;
+}
+
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }

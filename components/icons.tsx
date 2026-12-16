@@ -13,6 +13,10 @@ const P: Record<string, string> = {
   star: "M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z",
   close: "M18 6 6 18M6 6l12 12",
   external: "M7 17 17 7M8 7h9v9",
+  info: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-5M12 8h.01",
+  share: "M12 3v13M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5",
+  follow: "M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 5 2.7M19 8v6M16 11h6",
+  followed: "M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 5 2.7M16 11l2 2 4-4",
   chevron: "m9 18 6-6-6-6",
 };
 export default function Icon({ name, filled = false }: { name: keyof typeof P | string; filled?: boolean }) {

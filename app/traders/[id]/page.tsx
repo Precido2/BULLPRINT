@@ -128,7 +128,7 @@ export default async function TraderPage({ params }: { params: { id: string } })
                 <thead><tr><th>Asset</th><th>Side</th><th className="num">Entry</th><th className="num">Centaur return</th></tr></thead>
                 <tbody>{open.map((p) => { const a = assets.get(p.assetId); const coin = a && markets ? hlCoinFor(a, markets.data) : null; const mk = coin && markets ? markets.data[coin].markPx : null; const mv = mk && p.openPrice ? (mk / p.openPrice - 1) * 100 : null; return (
                   <tr key={p.id}>
-                    <td><Link href={`/markets/${encodeURIComponent(sym(p.assetId))}`} className="asset">${sym(p.assetId)}</Link></td>
+                    <td><Link href={`/markets/${encodeURIComponent(sym(p.assetId))}`} className="row asset" style={{ gap: 8, flexWrap: "nowrap" }}><AssetLogo symbol={sym(p.assetId)} url={assets.get(p.assetId)?.logo_url} />${sym(p.assetId)}</Link></td>
                     <td><span className={`pill ${p.direction}`}>{p.direction.toUpperCase()}</span></td>
                     <td className="num">{fmtPrice(p.openPrice)}{mv !== null && <div className={`small ${mv >= 0 ? "pos" : "neg"}`} title="Hyperliquid market move since the recorded entry price. Not trader PnL.">mkt {fmtPct(mv, 2)}</div>}</td>
                     <td className={`num ${p.currentReturnPercentage === null ? "" : p.currentReturnPercentage >= 0 ? "pos" : "neg"}`}>{p.currentReturnPercentage === null ? "n/a" : fmtPct(p.currentReturnPercentage)}</td>
@@ -146,7 +146,7 @@ export default async function TraderPage({ params }: { params: { id: string } })
             <div className="table-wrap" style={{ border: 0 }}><table className="table">
               <thead><tr><th>Opened</th><th>Asset</th><th>Side</th><th className="num">Entry</th><th className="num">1D</th><th className="num">7D</th><th className="num">30D</th></tr></thead>
               <tbody>{hist.slice(0, 15).map((p) => (<tr key={p.id}>
-                <td>{new Date(p.openAt).toLocaleDateString()}</td><td><span className="asset">${sym(p.assetId)}</span></td><td><span className={`pill ${p.direction}`}>{p.direction.toUpperCase()}</span></td><td className="num">{fmtPrice(p.openPrice)}{p.openPriceStatus === "provisional" && <span className="muted small"> prov.</span>}</td>
+                <td>{new Date(p.openAt).toLocaleDateString()}</td><td><span className="row asset" style={{ gap: 8, flexWrap: "nowrap" }}><AssetLogo symbol={sym(p.assetId)} url={assets.get(p.assetId)?.logo_url} />${sym(p.assetId)}</span></td><td><span className={`pill ${p.direction}`}>{p.direction.toUpperCase()}</span></td><td className="num">{fmtPrice(p.openPrice)}{p.openPriceStatus === "provisional" && <span className="muted small"> prov.</span>}</td>
                 {(["1D", "7D", "30D"] as const).map((w) => { const r = p.timeBasedPerformances[w]?.returnPercentage ?? null; return <td key={w} className={`num ${r === null ? "muted" : r >= 0 ? "pos" : "neg"}`}>{r === null ? "n/a" : fmtPct(r)}</td>; })}
               </tr>))}</tbody>
             </table></div>
@@ -156,7 +156,7 @@ export default async function TraderPage({ params }: { params: { id: string } })
 
       <Reveal delay={0.18}>
         <h2>Recent calls & source posts</h2>
-        {feed.length === 0 ? <div className="state">No calls captured for this trader yet.</div> : <div className="grid">{feed.map((g) => <CallCard key={g.id} g={g} following={followed.has(id)} />)}</div>}
+        {feed.length === 0 ? <div className="state">No calls captured for this trader yet.</div> : <div className="xlist">{feed.map((g) => <CallCard key={g.id} g={g} following={followed.has(id)} />)}</div>}
       </Reveal>
       <p className="small muted"><Link href="/traders" className="srclink">← All traders</Link></p>
     </div>

@@ -215,6 +215,87 @@ select.input { padding-right: 28px; }
 .chip:hover { border-color: var(--muted); color: var(--text); }
 .chip.on { background: var(--lime); color: var(--lime-ink); border-color: transparent; }
 
+/* ---------- X-style timeline ---------- */
+.xlist, .x { --x-bg: #15202b; --x-line: #38444d; --x-muted: #8b98a5; --x-blue: #1d9bf0; --x-text: #f7f9f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.xlist, .xcol { background: var(--x-bg); color: var(--x-text); border: 1px solid var(--x-line); border-radius: 16px; overflow: clip; }
+.x { display: grid; grid-template-columns: minmax(0, 600px) minmax(0, 350px); justify-content: center; align-items: start; gap: 28px; color: var(--x-text); }
+.xtop { background: rgba(21,32,43,.92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--x-line); }
+.xtop h1 { font-size: 20px; margin: 0; padding: 14px 16px 2px; }
+.xtabs { display: grid; grid-template-columns: 1fr 1fr; }
+.xtabs button { height: 53px; border: 0; background: none; cursor: pointer; color: var(--x-muted); font-weight: 500; font-size: 15px; }
+.xtabs button:hover { background: rgba(247,249,249,.06); }
+.xtabs button span { display: inline-flex; align-items: center; height: 100%; border-bottom: 4px solid transparent; border-radius: 2px; padding-top: 4px; }
+.xtabs button.on { color: var(--x-text); font-weight: 700; }
+.xtabs button.on span { border-bottom-color: var(--x-blue); }
+.xfilters { display: flex; gap: 8px; padding: 10px 16px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--x-line); }
+.xchip, .xfilters select { flex: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--x-text); background: var(--x-bg); border: 1px solid var(--x-line); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.xchip.on { background: #eff3f4; border-color: #eff3f4; color: #0f1419; }
+.xstatus { display: flex; align-items: center; gap: 8px; padding: 8px 16px; font-size: 13px; color: var(--x-muted); border-bottom: 1px solid var(--x-line); }
+.xstatus button { margin-left: auto; border: 0; background: none; color: var(--x-blue); cursor: pointer; font-size: 13px; }
+.xshow { display: block; width: 100%; padding: 14px; border: 0; border-bottom: 1px solid var(--x-line); background: none; color: var(--x-blue); cursor: pointer; font-size: 15px; }
+.xshow:hover { background: rgba(247,249,249,.04); }
+.xempty { padding: 40px 24px; text-align: center; color: var(--x-muted); font-size: 15px; }
+.xpost { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 12px 16px 6px; border-bottom: 1px solid var(--x-line); transition: background .2s; }
+.xpost:last-child { border-bottom: 0; }
+.xpost:hover { background: rgba(247,249,249,.03); }
+.xpost.fresh { background: rgba(29,155,240,.08); }
+.xava .avatar { width: 40px; height: 40px; border: 0; display: grid; }
+img.avatar { display: block; }
+.xhead { display: flex; align-items: baseline; gap: 4px; min-width: 0; font-size: 15px; line-height: 20px; white-space: nowrap; }
+.xname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 40px; }
+.xname:hover { text-decoration: underline; }
+.xhandle { overflow: hidden; text-overflow: ellipsis; flex: 0 3 auto; min-width: 0; }
+.xmuted { color: var(--x-muted); }
+.xsource { margin-left: auto; padding-left: 8px; font-size: 12px; color: var(--x-muted); }
+.xtext { font-size: 15px; line-height: 20px; margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.xtext a, .xblue { color: var(--x-blue); }
+.xtext a:hover { text-decoration: underline; }
+.xmore { display: block; padding: 0; margin-top: 4px; border: 0; background: none; color: var(--x-blue); font-size: 15px; cursor: pointer; }
+.xmedia { display: grid; gap: 2px; margin-top: 12px; border: 1px solid var(--x-line); border-radius: 16px; overflow: hidden; }
+.xmedia.n2, .xmedia.n3, .xmedia.n4 { grid-template-columns: 1fr 1fr; aspect-ratio: 16 / 9; grid-auto-rows: minmax(0, 1fr); }
+.xmedia.n3 a:first-child { grid-row: span 2; }
+.xmedia a { min-height: 0; }
+.xmedia img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.xmedia.n1 img { max-height: 510px; }
+.xcard { margin-top: 12px; border: 1px solid var(--x-line); border-radius: 16px; overflow: hidden; }
+.xcard .event { margin: 0; border: 0; border-radius: 0; background: none; }
+.xcard .event { display: flex; flex-wrap: wrap; }
+.xcard .event .meta { margin-left: auto; }
+.xcard .event + .event { border-top: 1px solid var(--x-line); }
+.xcard .assetlogo { width: 24px; height: 24px; }
+.xinfo { margin-top: 10px; font-size: 13px; color: var(--x-muted); }
+.xactions { display: flex; justify-content: space-between; max-width: 440px; margin: 4px 0 0 -8px; }
+.xact { display: inline-flex; align-items: center; gap: 2px; min-height: 34px; padding: 0; border: 0; background: none; color: var(--x-muted); font-size: 13px; cursor: pointer; transition: color .15s; }
+.xact i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; transition: background .15s; }
+.xact svg { width: 18px; height: 18px; }
+.xact:hover, .xact.on { color: var(--x-blue); }
+.xact:hover i { background: rgba(29,155,240,.1); }
+.xact.follow:hover, .xact.follow.on { color: #00ba7c; }
+.xact.follow:hover i { background: rgba(0,186,124,.1); }
+.xside { display: grid; gap: 16px; position: sticky; top: 150px; }
+.xsearch { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 16px; border-radius: 999px; background: #273340; border: 1px solid transparent; color: var(--x-muted); }
+.xsearch:focus-within { border-color: var(--x-blue); background: var(--x-bg); }
+.xsearch input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 15px; color: var(--x-text); }
+.xbox { background: var(--x-bg); border: 1px solid var(--x-line); border-radius: 16px; overflow: hidden; }
+.xbox h2 { font-size: 20px; font-weight: 800; margin: 0; padding: 12px 16px; }
+.xrow { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+.xrow:hover { background: rgba(247,249,249,.04); }
+.xrow b { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xrow .xmuted { display: block; font-size: 13px; }
+.xrow .assetlogo { width: 32px; height: 32px; }
+.xgrow { flex: 1; min-width: 0; }
+.xwho { display: flex; align-items: center; gap: 12px; }
+.xfollow { border: 1px solid #eff3f4; background: #eff3f4; color: #0f1419; border-radius: 999px; padding: 6px 16px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.xfollow.on { background: none; color: var(--x-text); border-color: #536471; }
+.chip-coin { display: inline-flex; align-items: center; gap: 6px; padding-left: 6px; }
+.chip-coin .assetlogo { width: 18px; height: 18px; }
+@media (max-width: 960px) {
+  .x { grid-template-columns: minmax(0, 600px); gap: 16px; }
+  .xside { position: static; order: -1; }
+  .xside .xbox { display: none; }
+}
+@media (max-width: 560px) { .xact span { display: none; } .xactions { max-width: none; padding-right: 8px; } .xcard .event .meta { margin-left: 0; width: 100%; } .xlist .xpost, .xcol .xpost { padding-left: 12px; padding-right: 12px; } }
+
 /* ---------- gamification ---------- */
 .xpchip { display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 8px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--panel); box-shadow: var(--rim); cursor: pointer; }
 .xpchip:hover { border-color: var(--lime); }

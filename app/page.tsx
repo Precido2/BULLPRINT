@@ -70,7 +70,7 @@ export default async function Dashboard() {
             <Reveal delay={0.15} className="stack">
               <div className="card">
                 <div className="card-head"><h2 style={{ margin: 0 }}>Latest calls</h2><Link href="/feed" className="srclink small">Open live feed →</Link></div>
-                <div className="stack" style={{ marginTop: 12 }}>
+                <div className="xlist" style={{ marginTop: 12 }}>
                   {feed.length === 0 && <div className="state">No calls in the feed yet.</div>}
                   {feed.map((g) => <CallCard key={g.id} g={g} following={follow.has(g.trader.id)} compact />)}
                 </div>
@@ -108,7 +108,7 @@ export default async function Dashboard() {
                   <h2>Positioning shifts · 7d</h2>
                   <div className="stack" style={{ gap: 9 }}>
                     {d.trending.rows.slice(0, 6).map((r) => (
-                      <div key={`${r.assetId}-${r.direction}`} className="row-between"><span className="row" style={{ gap: 8 }}><b className="asset">${r.symbol}</b><span className={`pill ${r.direction}`}>{r.direction.toUpperCase()}</span></span><span className="small mono"><span className={r.delta >= 0 ? "pos" : "neg"}>{r.delta >= 0 ? "+" : ""}{r.delta}</span> <span className="muted">net traders ({r.netBefore}→{r.netNow})</span></span></div>
+                      <div key={`${r.assetId}-${r.direction}`} className="row-between"><span className="row" style={{ gap: 8 }}><AssetLogo symbol={r.symbol} /><b className="asset">${r.symbol}</b><span className={`pill ${r.direction}`}>{r.direction.toUpperCase()}</span></span><span className="small mono"><span className={r.delta >= 0 ? "pos" : "neg"}>{r.delta >= 0 ? "+" : ""}{r.delta}</span> <span className="muted">net traders ({r.netBefore}→{r.netNow})</span></span></div>
                     ))}
                   </div>
                   <div style={{ marginTop: 12 }}><SourceStamp source="Centaur Position Intelligence · Trending" at={d.trending.fetchedAt} stale={d.trending.stale} /></div>

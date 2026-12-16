@@ -1,13 +1,65 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import Avatar from "./Avatar";
-import { AssetLogo, TimeAgo } from "./ui";
+import Icon from "./icons";
+import { AssetLogo } from "./ui";
 import { fmtLivePrice, useLivePrice } from "./LivePrices";
 import { useGame } from "./GameProvider";
-import { fmtPct, fmtPrice, toPlainText } from "@/lib/text";
+import { useFollow } from "./useFollow";
+import { fmtPct, fmtPrice, toPostText } from "@/lib/text";
 import type { FeedItem } from "@/lib/feed";
+
+/** X-style timestamps: 12s, 5m, 3h, then "Dec 4". Client only, so server and browser never disagree. */
+function PostTime({ iso }: { iso: string }) {
+  const [txt, setTxt] = useState("");
+  useEffect(() => {
+    const tick = () => {
+      const d = new Date(iso), s = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+      setTxt(s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h`
+        : d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) }));
+    };
+    tick();
+    const id = setInterval(tick, 15000);
+    return () => clearInterval(id);
+  }, [iso]);
+  return <time dateTime={iso} suppressHydrationWarning>{txt}</time>;
+}
+
+const TOKEN = /(https?:\/\/[^\s]+|\$[A-Za-z][A-Za-z0-9]{0,9}\b|(?<![\w.])@[A-Za-z0-9_]{2,32}|(?<![\w&])#[A-Za-z]\w*)/g;
+
+/** Links URLs, cashtags, mentions and hashtags the way X colours them. Output is React text, never HTML. */
+function PostText({ text, platform }: { text: string; platform: "X" | "TELEGRAM" }) {
+  return (
+    <>
+      {text.split(TOKEN).map((part, i) => {
+        if (i % 2 === 0) return part;
+        if (part.startsWith("$")) return <Link key={i} href={`/markets/${encodeURIComponent(part.slice(1).toUpperCase())}`}>{part}</Link>;
+        const href = part.startsWith("@") ? (platform === "X" ? `https://x.com/${part.slice(1)}` : `https://t.me/${part.slice(1)}`)
+          : part.startsWith("#") ? (platform === "X" ? `https://x.com/hashtag/${part.slice(1)}` : null) : part;
+        const label = part.startsWith("http") ? part.replace(/^https?:\/\/(www\.)?/, "").slice(0, 32) + (part.length > 40 ? "…" : "") : part;
+        return href ? <a key={i} href={href} target="_blank" rel="noopener noreferrer">{label}</a> : <span key={i} className="xblue">{label}</span>;
+      })}
+    </>
+  );
+}
+
+function Media({ items }: { items: FeedItem["source"]["attachments"] }) {
+  const [broken, setBroken] = useState<string[]>([]);
+  const photos = items.filter((a) => /^https:\/\//.test(a.url) && (/photo|image/i.test(a.type) || /\.(jpe?g|png|webp|gif)(\?|$)/i.test(a.url)) && !broken.includes(a.url)).slice(0, 4);
+  if (!photos.length) return null;
+  return (
+    <div className={`xmedia n${photos.length}`}>
+      {photos.map((a) => (
+        <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={a.url} alt="Attached image" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken((b) => [...b, a.url])} />
+        </a>
+      ))}
+    </div>
+  );
+}
 
 function EventRow({ e, market }: { e: FeedItem["events"][number]; market?: FeedItem["market"][number] }) {
   const live = useLivePrice(market?.coin);
@@ -32,35 +84,68 @@ function EventRow({ e, market }: { e: FeedItem["events"][number]; market?: FeedI
   );
 }
 
-export default function CallCard({ g, following, fresh, compact }: { g: FeedItem; following: boolean; fresh?: boolean; compact?: boolean }) {
+type Props = {
+  g: FeedItem; following: boolean; fresh?: boolean; compact?: boolean;
+  /** Pass these when a parent owns the follow state, so every post by one trader stays in step. */
+  onToggleFollow?: () => void; followBusy?: boolean;
+};
+
+export default function CallCard({ g, following, fresh, compact, onToggleFollow, followBusy }: Props) {
   const reduce = useReducedMotion();
-  const { track } = useGame();
+  const { track, toast } = useGame();
+  const own = useFollow(following ? [g.trader.id] : []);
+  const isFollowing = onToggleFollow ? following : own.following.has(g.trader.id);
+  const busy = onToggleFollow ? followBusy : own.busy === g.trader.id;
+  const toggle = onToggleFollow ?? (() => own.toggle(g.trader.id));
   const [open, setOpen] = useState(false);
-  const text = g.source.text ?? "";
-  const excerpt = toPlainText(text, open ? 1200 : 240);
-  const more = toPlainText(text, 1200).length > 240;
+  const [info, setInfo] = useState(false);
+
+  const full = toPostText(g.source.text);
+  const limit = compact ? 180 : 320;
+  const long = full.length > limit;
+  const text = long && !open ? full.slice(0, limit).trimEnd() + "…" : full;
+  const handle = g.source.identity?.handle ?? g.trader.slug;
+  const platform = g.source.platform === "X" ? "X" : "Telegram";
+  const profile = `/traders/${g.trader.id}`;
+
+  async function share() {
+    const url = g.source.url ?? `${location.origin}${profile}`;
+    try {
+      if (navigator.share) await navigator.share({ url });
+      else { await navigator.clipboard.writeText(url); toast({ icon: "🔗", title: "Link copied" }); }
+    } catch { /* share sheet dismissed */ }
+  }
+
   return (
-    <motion.article layout="position" className={`card call${fresh ? " fresh" : ""}`}
-      initial={reduce || !fresh ? false : { opacity: 0, y: -18, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 340, damping: 30 }}>
-      <div className="card-head">
-        <Link href={`/traders/${g.trader.id}`} className="trader"><Avatar name={g.trader.name} url={g.trader.avatarUrl} /><div style={{ minWidth: 0 }}><div className="name">{g.trader.name}</div>{g.trader.slug && <div className="muted small">@{g.trader.slug}</div>}</div></Link>
-        <div className="row" style={{ gap: 8 }}>
-          {following && <span className="pill lime">Following</span>}
-          <span className="pill outline">{g.source.platform === "X" ? "𝕏" : "Telegram"}</span>
-          <span className="muted small"><TimeAgo iso={g.writtenAt} /></span>
+    <motion.article layout="position" className={`xpost${fresh ? " fresh" : ""}`}
+      initial={reduce || !fresh ? false : { opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
+      <Link href={profile} className="xava" aria-label={g.trader.name}><Avatar name={g.trader.name} url={g.trader.avatarUrl} /></Link>
+      <div className="xbody">
+        <div className="xhead">
+          <Link href={profile} className="xname">{g.trader.name}</Link>
+          {handle && <span className="xmuted xhandle">@{handle}</span>}
+          <span className="xmuted">·</span>
+          <span className="xmuted"><PostTime iso={g.writtenAt} /></span>
+          <span className="xsource" title={`Posted on ${platform}`}>{platform === "X" ? "𝕏" : "Telegram"}</span>
         </div>
-      </div>
-      {g.events.map((e) => <EventRow key={e.id} e={e} market={g.market[e.id]} />)}
-      {!compact && excerpt && <p className="excerpt">{excerpt}</p>}
-      {!compact && open && (
-        <div className="note">
-          {g.events.length} event{g.events.length > 1 ? "s" : ""} from one {g.source.platform === "X" ? "X" : "Telegram"} post{g.source.identity?.handle ? ` by @${g.source.identity.handle}` : ""}. Prices come from the post as classified by Centaur; "market" figures are Hyperliquid mark prices and are a price comparison only, not verified trader PnL.
+        {text && (
+          <div className="xtext"><PostText text={text} platform={g.source.platform} /></div>
+        )}
+        {long && <button className="xmore" onClick={() => { setOpen((o) => !o); track("call_view", g.id); }} aria-expanded={open}>{open ? "Show less" : "Show more"}</button>}
+        {!compact && <Media items={g.source.attachments ?? []} />}
+        <div className="xcard">
+          {g.events.map((e) => <EventRow key={e.id} e={e} market={g.market[e.id]} />)}
         </div>
-      )}
-      <div className="row-between">
-        <div className="row" style={{ gap: 14 }}>
-          {g.source.url && <a className="srclink" href={g.source.url} target="_blank" rel="noopener noreferrer" onClick={() => track("call_view", g.id)}>Original post ↗</a>}
-          {!compact && <button className="chip" onClick={() => { setOpen((o) => !o); track("call_view", g.id); }} aria-expanded={open}>{open ? "Hide details" : more ? "Read more" : "Details"}</button>}
+        {info && (
+          <div className="xinfo">
+            {g.events.length} trade event{g.events.length > 1 ? "s" : ""} read by Centaur from this {platform} post. "Market" figures are Hyperliquid mark prices, shown for comparison only. They are not the trader's verified profit or loss.
+          </div>
+        )}
+        <div className="xactions">
+          {g.source.url ? <a className="xact" href={g.source.url} target="_blank" rel="noopener noreferrer" onClick={() => track("call_view", g.id)}><i><Icon name="external" /></i><span>Original</span></a> : <span />}
+          <button className={`xact follow${isFollowing ? " on" : ""}`} onClick={toggle} disabled={busy} aria-pressed={isFollowing}><i><Icon name={isFollowing ? "followed" : "follow"} /></i><span>{isFollowing ? "Following" : "Follow"}</span></button>
+          <button className={`xact${info ? " on" : ""}`} onClick={() => { setInfo((v) => !v); track("call_view", g.id); }} aria-expanded={info}><i><Icon name="info" /></i><span>Details</span></button>
+          <button className="xact" onClick={share}><i><Icon name="share" /></i><span>Share</span></button>
         </div>
       </div>
     </motion.article>

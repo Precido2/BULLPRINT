@@ -88,7 +88,7 @@ export default async function AssetPage({ params }: { params: { symbol: string }
           {coin ? <AssetCharts coin={coin} markers={markers} /> : null}
           <div className="card">
             <h2>Recent opens & closes</h2>
-            {feed.length === 0 ? <div className="state">No recent calls on this asset.</div> : <div className="stack">{feed.slice(0, 6).map((g) => <CallCard key={g.id} g={g} following={followed.has(g.trader.id)} compact />)}</div>}
+            {feed.length === 0 ? <div className="state">No recent calls on this asset.</div> : <div className="xlist">{feed.slice(0, 6).map((g) => <CallCard key={g.id} g={g} following={followed.has(g.trader.id)} compact />)}</div>}
           </div>
         </Reveal>
 

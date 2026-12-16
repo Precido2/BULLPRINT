@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Icon from "./icons";
+import { AssetLogo } from "./ui";
 import { LiveStatus } from "./LivePrices";
 import { useGame } from "./GameProvider";
 import SiteFooter from "./SiteFooter";
@@ -20,7 +21,7 @@ const NAV = [
 ];
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
 
-type Hit = { href: string; label: string; sub?: string };
+type Hit = { href: string; label: string; sub?: string; coin?: string };
 
 function Palette({ onClose }: { onClose: () => void }) {
   const router = useRouter();
@@ -36,7 +37,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       try {
         const j = await (await fetch(`/api/search?q=${encodeURIComponent(q)}`)).json();
         const t = (j.traders ?? []).map((x: { id: number; name: string; slug: string | null }) => ({ href: `/traders/${x.id}`, label: x.name, sub: x.slug ? `Trader · @${x.slug}` : "Trader" }));
-        const a = (j.assets ?? []).map((x: { symbol: string; name: string }) => ({ href: `/markets/${encodeURIComponent(x.symbol)}`, label: `$${x.symbol}`, sub: `Asset · ${x.name}` }));
+        const a = (j.assets ?? []).map((x: { symbol: string; name: string }) => ({ href: `/markets/${encodeURIComponent(x.symbol)}`, label: `$${x.symbol}`, sub: `Asset · ${x.name}`, coin: x.symbol }));
         setHits([...t, ...a, ...pages]); setSel(0);
       } catch { setHits(pages); }
     }, 180);
@@ -57,7 +58,7 @@ function Palette({ onClose }: { onClose: () => void }) {
           {hits.length === 0 && <div className="state" style={{ border: 0 }}>No matches</div>}
           {hits.map((h, i) => (
             <button key={h.href + h.label} className={`pi${i === sel ? " on" : ""}`} onMouseEnter={() => setSel(i)} onClick={() => go(h)}>
-              <b>{h.label}</b><span className="muted small">{h.sub}</span>
+              {h.coin && <AssetLogo symbol={h.coin} />}<b>{h.label}</b><span className="muted small">{h.sub}</span>
             </button>
           ))}
         </div>
